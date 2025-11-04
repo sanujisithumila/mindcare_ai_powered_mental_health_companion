@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/routes/routes.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -16,17 +17,17 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
     {
       "title": "Welcome to MindCare",
       "subtitle": "Your mental health journey starts here",
-      "image": "assets/images/welcome.png",
+      "image": "assets/lottie/success.json",
     },
     {
       "title": "Connect with Professionals",
       "subtitle": "Schedule a call with our MindCare specialists anytime",
-      "image": "assets/images/connect.png",
+      "image": "assets/lottie/success.json",
     },
     {
       "title": "Track Your Progress",
       "subtitle": "Monitor your growth and mental wellness journey with us",
-      "image": "assets/images/track.png",
+      "image": "assets/lottie/success.json",
     },
   ];
 
@@ -56,7 +57,7 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 14, 54, 94), // dark navy base
+      backgroundColor: Color(0xFF0E365E),
       body: SafeArea(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -72,10 +73,13 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset(
+                      // 👇 Replaced Image.asset() with Lottie.asset()
+                      Lottie.asset(
                         slide["image"]!,
-                        height: 220,
+                        height: 250,
                         fit: BoxFit.contain,
+                        repeat: true,
+                        animate: true,
                       ),
                       const SizedBox(height: 40),
                       Text(

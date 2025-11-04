@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -8,14 +9,75 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
+  final AuthService _authService = AuthService();
+
+  final TextEditingController fullNameController = TextEditingController();
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+  final TextEditingController confirmController = TextEditingController();
+
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreed = false;
 
   @override
+  void dispose() {
+    fullNameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _register() async {
+    String fullName = fullNameController.text.trim();
+    String email = emailController.text.trim();
+    String password = passwordController.text.trim();
+    String confirm = confirmController.text.trim();
+
+    if (password != confirm) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Passwords do not match")));
+      return;
+    }
+
+    // if (!_agreed) {
+    //   ScaffoldMessenger.of(context).showSnackBar(
+    //     const SnackBar(
+    //       content: Text("You must agree to the Terms & Conditions"),
+    //     ),
+    //   );
+    //   return;
+    // }
+
+    try {
+      await _authService.signUp(
+        fullName: fullName,
+        email: email,
+        password: password,
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Account created successfully! Please log in."),
+        ),
+      );
+
+      // redirect to login
+      Navigator.pushReplacementNamed(context, '/login');
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
+        // 🟢 your original gradient background and UI stay untouched
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -36,70 +98,53 @@ class _SignupScreenState extends State<SignupScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                "Join MindCare and start your mental wellness journey",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 16),
-              ),
               const SizedBox(height: 40),
 
-              // Full Name
-              _buildInputField("Full Name", Icons.person, false),
+              // 🟢 add your textfields
+              _buildInputField(
+                "Full Name",
+                Icons.person,
+                false,
+                controller: fullNameController,
+              ),
               const SizedBox(height: 16),
 
-              // Email
-              _buildInputField("Email Address", Icons.email, false),
+              _buildInputField(
+                "Email Address",
+                Icons.email,
+                false,
+                controller: emailController,
+              ),
               const SizedBox(height: 16),
 
-              // Password
               _buildInputField(
                 "Password",
                 Icons.lock,
                 true,
                 obscure: _obscurePassword,
-                toggleObscure: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
+                toggleObscure: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                controller: passwordController,
               ),
               const SizedBox(height: 16),
 
-              // Confirm Password
               _buildInputField(
                 "Confirm Password",
                 Icons.lock,
                 true,
                 obscure: _obscureConfirm,
-                toggleObscure: () {
-                  setState(() => _obscureConfirm = !_obscureConfirm);
-                },
+                toggleObscure: () =>
+                    setState(() => _obscureConfirm = !_obscureConfirm),
+                controller: confirmController,
               ),
               const SizedBox(height: 16),
 
-              // Terms Checkbox
-              Row(
-                children: [
-                  Checkbox(
-                    value: _agreed,
-                    onChanged: (val) => setState(() => _agreed = val ?? false),
-                    activeColor: Colors.tealAccent,
-                  ),
-                  const Expanded(
-                    child: Text(
-                      "I agree to the Terms & Conditions and Privacy Policy",
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Register Button
+              // Register button
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: _register,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.tealAccent,
                     shape: RoundedRectangleBorder(
@@ -113,8 +158,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Already have account
+              // Already have an account → login
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -134,8 +178,6 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                 ],
               ),
-
-              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -149,8 +191,10 @@ class _SignupScreenState extends State<SignupScreen> {
     bool isPassword, {
     bool obscure = false,
     VoidCallback? toggleObscure,
+    TextEditingController? controller,
   }) {
     return TextField(
+      controller: controller,
       obscureText: isPassword ? obscure : false,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(

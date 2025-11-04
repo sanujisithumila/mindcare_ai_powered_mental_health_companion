@@ -11,8 +11,12 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+    with TickerProviderStateMixin {
+  late AnimationController _controller; // for leaves
+  late AnimationController _fadeController; // for fade + scale
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _scaleAnimation;
+
   final Random _random = Random();
   final AudioPlayer _player = AudioPlayer();
   final int _numLeaves = 10;
@@ -32,17 +36,32 @@ class _SplashScreenState extends State<SplashScreen>
       _speed.add(2 + _random.nextDouble() * 3);
     }
 
-    // Animation controller
+    // Leaves animation controller
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
     )..repeat();
 
+    // Fade + scale animations for logo and text
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..forward();
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.easeIn,
+    );
+
+    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.05).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
+    );
+
     // Play calm sound
     _playCalmSound();
 
-    // Navigate after 5 seconds
-    Timer(const Duration(seconds: 5), () {
+    // Navigate after 10 seconds
+    Timer(const Duration(seconds: 10), () {
       Navigator.pushReplacementNamed(context, '/onboarding');
     });
   }
@@ -54,6 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _controller.dispose();
+    _fadeController.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -68,7 +88,7 @@ class _SplashScreenState extends State<SplashScreen>
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFFB2EBF2), Color(0xFFC8E6C9)],
+                colors: [Color(0xFF4FC3F7), Color(0xFF81C784)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -100,30 +120,47 @@ class _SplashScreenState extends State<SplashScreen>
             },
           ),
 
-          // Center Text
+          // Center Content with animation
           Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Text(
-                  "Take a deep breath",
-                  style: TextStyle(
-                    fontSize: 32,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // App Logo
+                    Image.asset(
+                      'assets/images/logo1.png',
+                      width: 200,
+                      height: 200,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Text 1
+                    const Text(
+                      "Take a deep breath",
+                      style: TextStyle(
+                        fontSize: 32,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Text 2
+                    const Text(
+                      "Your mental wellness journey starts here",
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
-                SizedBox(height: 12),
-                Text(
-                  "Your mental wellness journey starts here",
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w400,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              ),
             ),
           ),
         ],

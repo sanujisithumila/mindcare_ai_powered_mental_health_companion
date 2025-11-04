@@ -3,6 +3,17 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+
+    // Apply Google services plugin here
+    id("com.google.gms.google-services")
+}
+
+dependencies {
+    // Firebase BoM (controls versions)
+    implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
+
+    // Example Firebase SDKs
+    implementation("com.google.firebase:firebase-analytics")
 }
 
 android {

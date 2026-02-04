@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/routes/routes.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnBoardingScreenState();
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnBoardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
@@ -21,7 +22,8 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
     },
     {
       "title": "Connect with Professionals",
-      "subtitle": "Schedule a call with our MindCare specialists anytime",
+      "subtitle":
+          "Schedule a online meeting with our MindCare specialists anytime",
       "image": "assets/lottie/success.json",
     },
     {
@@ -34,7 +36,8 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto slide every 4 seconds
+    // Audio continues automatically
+
     Future.doWhile(() async {
       await Future.delayed(const Duration(seconds: 3));
       if (!mounted) return false;
@@ -51,18 +54,18 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _pageController.dispose();
+    // Don't stop audio here
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFF0E365E),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Carousel Section
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -73,20 +76,17 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // 👇 Replaced Image.asset() with Lottie.asset()
                       Lottie.asset(
                         slide["image"]!,
                         height: 250,
                         fit: BoxFit.contain,
-                        repeat: true,
-                        animate: true,
                       ),
                       const SizedBox(height: 40),
                       Text(
                         slide["title"]!,
                         style: const TextStyle(
                           fontSize: 28,
-                          color: Colors.white,
+                          color: Color(0xFF0E365E),
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.1,
                         ),
@@ -99,7 +99,7 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                           slide["subtitle"]!,
                           style: const TextStyle(
                             fontSize: 16,
-                            color: Colors.white70,
+                            color: Colors.black54,
                             height: 1.5,
                           ),
                           textAlign: TextAlign.center,
@@ -110,8 +110,6 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                 },
               ),
             ),
-
-            // Dots Indicator
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(_slides.length, (index) {
@@ -122,17 +120,14 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                   width: _currentPage == index ? 20 : 8,
                   decoration: BoxDecoration(
                     color: _currentPage == index
-                        ? Colors.tealAccent
-                        : Colors.white24,
+                        ? const Color(0xFF00BFA5)
+                        : Colors.black26,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 );
               }),
             ),
-
             const SizedBox(height: 40),
-
-            // Buttons Section
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
@@ -142,13 +137,13 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                       Navigator.pushNamed(context, AppRoutes.signup);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.tealAccent,
-                      foregroundColor: Colors.black87,
+                      backgroundColor: const Color(0xFF00BFA5),
+                      foregroundColor: Colors.white,
                       minimumSize: const Size(double.infinity, 55),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      elevation: 6,
+                      elevation: 3,
                     ),
                     child: const Text(
                       "Create an Account",
@@ -164,12 +159,17 @@ class _OnBoardingScreenState extends State<OnboardingScreen> {
                       Navigator.pushNamed(context, AppRoutes.login);
                     },
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white70, width: 1.2),
-                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(
+                        color: Color(0xFF00BFA5),
+                        width: 1.5,
+                      ),
+                      foregroundColor: const Color(0xFF00BFA5),
                       minimumSize: const Size(double.infinity, 55),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
+                      elevation: 0,
                     ),
                     child: const Text(
                       "Login to MindCare",

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,7 +18,6 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _scaleAnimation;
 
   final Random _random = Random();
-  final AudioPlayer _player = AudioPlayer();
   final int _numLeaves = 10;
 
   List<double> _startX = [];
@@ -45,7 +44,7 @@ class _SplashScreenState extends State<SplashScreen>
     // Fade + scale animations for logo and text
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(seconds: 4),
     )..forward();
 
     _fadeAnimation = CurvedAnimation(
@@ -57,8 +56,8 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
 
-    // Play calm sound
-    _playCalmSound();
+    // Play calm sound globally
+    AudioService().play('sounds/calm_sound.mp3');
 
     // Navigate after 10 seconds
     Timer(const Duration(seconds: 10), () {
@@ -66,15 +65,11 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
-  void _playCalmSound() async {
-    await _player.play(AssetSource('sounds/calm_sound.mp3'));
-  }
-
   @override
   void dispose() {
     _controller.dispose();
     _fadeController.dispose();
-    _player.dispose();
+    // Don't dispose AudioService().player here to continue audio
     super.dispose();
   }
 
@@ -84,7 +79,6 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: Stack(
         children: [
-          // Gradient Background
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -94,8 +88,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-
-          // Falling leaves animation
           AnimatedBuilder(
             animation: _controller,
             builder: (context, child) {
@@ -119,8 +111,6 @@ class _SplashScreenState extends State<SplashScreen>
               );
             },
           ),
-
-          // Center Content with animation
           Center(
             child: FadeTransition(
               opacity: _fadeAnimation,
@@ -129,15 +119,12 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // App Logo
                     Image.asset(
                       'assets/images/logo1.png',
                       width: 200,
                       height: 200,
                     ),
                     const SizedBox(height: 24),
-
-                    // Text 1
                     const Text(
                       "Take a deep breath",
                       style: TextStyle(
@@ -147,8 +134,6 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     ),
                     const SizedBox(height: 12),
-
-                    // Text 2
                     const Text(
                       "Your mental wellness journey starts here",
                       style: TextStyle(

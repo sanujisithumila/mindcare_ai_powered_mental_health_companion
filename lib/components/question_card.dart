@@ -14,6 +14,9 @@ class QuestionCard extends StatelessWidget {
     this.maxValue,
     this.isNumeric = false,
     required this.onChanged,
+    required void Function() showRatingInfo,
+    required Color cardColor,
+    required Color borderColor,
   });
 
   @override

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "350604062601",
+    "project_id": "mindcare-mental-health-app",
+    "storage_bucket": "mindcare-mental-health-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:350604062601:android:61d3a767824d8e43287b58",
+        "android_client_info": {
+          "package_name": "com.example.mindcare_ai_powered_mental_health_companion"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZ9ROx52k_UPYf07cPsUsJz4ITEdpfGQQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

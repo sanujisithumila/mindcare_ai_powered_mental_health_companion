@@ -1,112 +1,122 @@
 import 'package:flutter/material.dart';
-import 'screens/reset_pwswd_screen.dart';
-import 'routes/routes.dart';
-import 'screens/home_screen.dart';
-import 'screens/chatbot_screen.dart';
-import 'screens/booking_screen.dart';
-import 'screens/resources_screen.dart';
-import 'screens/profile_screen.dart';
-import 'components/custom_navbar.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/routes/routes.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/language_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/session_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/providers/user_provider.dart';
 
-class MindCareApp extends StatelessWidget {
+class MindCareApp extends StatefulWidget {
   const MindCareApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MindCare',
-      debugShowCheckedModeBanner: false,
-      initialRoute: AppRoutes.splash,
-      routes: AppRoutes.getRoutes(),
-      // Add this navigator observer for deep links
-      navigatorObservers: [FirebaseDeepLinkObserver()],
-      // Optional: Handle initial route when app opens from deep link
-      // onGenerateRoute: (settings) {
-      //   // You can handle custom deep link routes here if needed
-      //   return null; // Fallback to regular routes
-      // },
-    );
-  }
+  State<MindCareApp> createState() => _MindCareAppState();
 }
 
-// 🔗 Deep Link Observer for Firebase Password Reset
-class FirebaseDeepLinkObserver extends NavigatorObserver {
-  // This method checks if a route change is due to a Firebase reset link
-  void _handlePotentialDeepLink(Route? route) {
-    if (route?.settings.name != null) {
-      final routeName = route!.settings.name!;
+class _MindCareAppState extends State<MindCareApp> with WidgetsBindingObserver {
+  final SessionService _sessionService = SessionService();
+  final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
-      // Check if the route contains Firebase reset parameters
-      if (routeName.contains('resetPassword') ||
-          (routeName.contains('mode=resetPassword') &&
-              routeName.contains('oobCode'))) {
-        // Parse the reset code from the URL
-        final uri = Uri.parse(routeName);
-        final resetCode = uri.queryParameters['oobCode'];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
-        if (resetCode != null) {
-          // Store the reset code to use later
-          // You could use a provider or global key to access navigator
-          _navigateToResetPassword(resetCode, route.navigator!.context);
-        }
-      }
-    }
-  }
-
-  void _navigateToResetPassword(String resetCode, BuildContext context) {
-    // Navigate to the reset password screen with the code
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => ResetPasswordScreen(resetCode: resetCode),
+    _sessionService.setOnSessionExpiredCallback((message) {
+      _scaffoldMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.logout, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(message, style: const TextStyle(fontSize: 15)),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF0E365E),
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       );
+
+      Future.delayed(const Duration(milliseconds: 500), () {
+        _navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/login',
+          (route) => false,
+        );
+      });
     });
   }
 
   @override
-  void didPush(Route route, Route? previousRoute) {
-    _handlePotentialDeepLink(route);
-    super.didPush(route, previousRoute);
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sessionService.dispose();
+    super.dispose();
   }
 
   @override
-  void didReplace({Route? newRoute, Route? oldRoute}) {
-    if (newRoute != null) {
-      _handlePotentialDeepLink(newRoute);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    if (state == AppLifecycleState.resumed) {
+      _validateSessionOnResume();
+    } else if (state == AppLifecycleState.paused) {
+      _sessionService.recordActivity();
     }
-    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
   }
-}
 
-class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
-
-  @override
-  State<MainNavigation> createState() => _MainNavigationState();
-}
-
-class _MainNavigationState extends State<MainNavigation> {
-  int _currentIndex = 0;
-
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    ChatbotScreen(),
-    BookingScreen(),
-    ResourcesScreen(),
-    ProfileScreen(),
-  ];
+  Future<void> _validateSessionOnResume() async {
+    try {
+      final userProvider = context.read<UserProvider>();
+      if (userProvider.isAuthenticated) {
+        await userProvider.initializeUser();
+      }
+    } catch (e) {
+      debugPrint('Session validation on resume failed: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: CustomNavBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() => _currentIndex = index);
-        },
-      ),
+    return Consumer<LanguageService>(
+      builder: (context, languageService, child) {
+        return MaterialApp(
+          title: 'MindCare',
+          debugShowCheckedModeBanner: false,
+          navigatorKey: _navigatorKey,
+          scaffoldMessengerKey: _scaffoldMessengerKey,
+
+          initialRoute: AppRoutes.splash,
+          routes: AppRoutes.getRoutes(),
+          onGenerateRoute: AppRoutes.onGenerateRoute,
+
+          locale: languageService.currentLocale,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en'), Locale('si'), Locale('ta')],
+
+          theme: ThemeData(
+            primaryColor: const Color(0xFF0E365E),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF0E365E),
+              secondary: const Color(0xFF00BFA5),
+            ),
+            useMaterial3: true,
+          ),
+        );
+      },
     );
   }
 }

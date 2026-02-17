@@ -7,7 +7,6 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Sign up with email/password
   Future<User?> signUp({
     required String fullName,
     required String email,
@@ -36,7 +35,6 @@ class AuthService {
     return user;
   }
 
-  // Login with email/password
   Future<User?> login({required String email, required String password}) async {
     UserCredential userCred = await _auth.signInWithEmailAndPassword(
       email: email,
@@ -45,7 +43,6 @@ class AuthService {
     return userCred.user;
   }
 
-  // Google sign-in
   Future<User?> signInWithGoogle() async {
     final googleUser = await GoogleSignIn().signIn();
     if (googleUser == null) return null;
@@ -74,7 +71,6 @@ class AuthService {
     return user;
   }
 
-  // Facebook sign-in
   Future<User?> signInWithFacebook() async {
     final LoginResult result = await FacebookAuth.instance.login();
 
@@ -103,12 +99,88 @@ class AuthService {
     return user;
   }
 
-  // Logout
+  Future<void> sendPasswordResetEmail(String email) async {
+    await _auth.sendPasswordResetEmail(email: email);
+  }
+
+  Future<String> verifyPasswordResetCode(String code) async {
+    return await _auth.verifyPasswordResetCode(code);
+  }
+
+  Future<void> confirmPasswordReset({
+    required String code,
+    required String newPassword,
+  }) async {
+    await _auth.confirmPasswordReset(code: code, newPassword: newPassword);
+  }
+
+  bool isEmailVerified() {
+    return _auth.currentUser?.emailVerified ?? false;
+  }
+
+  Future<void> sendEmailVerification() async {
+    User? user = _auth.currentUser;
+    if (user != null && !user.emailVerified) {
+      await user.sendEmailVerification();
+    }
+  }
+
+  Future<void> reloadUser() async {
+    await _auth.currentUser?.reload();
+  }
+
   Future<void> signOut() async {
-    await _auth.signOut();
-    await GoogleSignIn().signOut();
-    await FacebookAuth.instance.logOut();
+    try {
+      await _auth.signOut();
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
+      try {
+        await FacebookAuth.instance.logOut();
+      } catch (_) {}
+    } catch (e) {
+      rethrow;
+    }
   }
 
   User? get currentUser => _auth.currentUser;
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  bool get isLoggedIn => _auth.currentUser != null;
+
+  Future<bool> validateSession() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    try {
+      await user.reload();
+      final token = await user.getIdToken(true);
+      return token != null;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<String?> refreshToken() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return null;
+      return await user.getIdToken(true);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  DateTime? getSessionCreationTime() {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+
+    return user.metadata.creationTime;
+  }
+
+  DateTime? getLastSignInTime() {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+
+    return user.metadata.lastSignInTime;
+  }
 }

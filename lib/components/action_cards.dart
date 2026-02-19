@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/questionnaire_service.dart';
 import 'questionnaire_dialog.dart';
-import 'quick_wellness_cards.dart';
 import 'personalized_insight_card.dart';
 
 class ActionCards extends StatefulWidget {
@@ -13,419 +15,316 @@ class ActionCards extends StatefulWidget {
 }
 
 class _ActionCardsState extends State<ActionCards> {
-  bool _showQuestionnaire = false;
+  bool _isQuestionnaire = false;
+  bool _isCompleted = false;
+  bool _isLoading = true;
 
-  void _startQuestionnaire() {
+  @override
+  void initState() {
+    super.initState();
+    _checkStatus();
+  }
+
+  Future<void> _checkStatus() async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      setState(() => _isLoading = false);
+      return;
+    }
+
+    final completed = await QuestionnaireService().hasCompletedToday();
+    if (mounted) {
+      setState(() {
+        _isCompleted = completed;
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _toggleQuestionnaire({bool show = true}) {
+    setState(() => _isQuestionnaire = show);
+  }
+
+  void _onComplete() {
     setState(() {
-      _showQuestionnaire = true;
+      _isQuestionnaire = false;
+      _isCompleted = true;
     });
   }
 
-  void _closeQuestionnaire() {
+  void _onClose() {
     setState(() {
-      _showQuestionnaire = false;
+      _isQuestionnaire = false;
+    });
+  }
+
+  void _onReview() {
+    setState(() {
+      _isQuestionnaire = true;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_showQuestionnaire)
-            _buildQuestionnaireDesign()
-          else
-            _buildCheckInCard(),
-          const SizedBox(height: 16),
           const PersonalizedInsightCard(),
           const SizedBox(height: 16),
-          _buildMindCareCard(),
+
+          _buildTalkToMindCareCard(localizations),
           const SizedBox(height: 20),
-          const Text(
-            "Quick Wellness",
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1A1A1A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const QuickWellnessCards(),
-          const SizedBox(height: 20),
-          _buildJournalCard(),
+
+          _isQuestionnaire
+              ? _buildCard(
+                  child: QuestionnaireDialog(
+                    onComplete: _onComplete,
+                    onClose: _onClose,
+                  ),
+                )
+              : _buildCard(child: _buildCheckInContent()),
         ],
       ),
     );
   }
 
-  Widget _buildCheckInCard() {
+  Widget _buildCard({required Widget child}) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
         color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withOpacity(0.08),
             blurRadius: 10,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Multi-color gradient line
-          ClipRRect(
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(16),
-              topRight: Radius.circular(16),
-            ),
-            child: Container(
-              height: 6,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF00BFA5), // Teal
-                    Color(0xFF4DD0E1), // Light cyan
-                    Color(0xFFFFA726), // Orange
-                    Color(0xFFFFB74D), // Light orange
-                  ],
-                  stops: [0.0, 0.33, 0.66, 1.0],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0F7FA),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.checklist,
-                        color: Color(0xFF00BFA5),
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      "Quick Daily Check-In",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  "Today's focus: Stress, Anxiety & Loneliness",
-                  style: TextStyle(fontSize: 14, color: Color(0xFF757575)),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(
-                          Icons.access_time,
-                          size: 16,
-                          color: Color(0xFF757575),
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          "17 questions",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF757575),
-                          ),
-                        ),
-                      ],
-                    ),
-                    ElevatedButton(
-                      onPressed: _startQuestionnaire,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00BFA5),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text("Start"),
-                          SizedBox(width: 5),
-                          Icon(Icons.chevron_right, size: 18),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuestionnaireDesign() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15),
         ],
       ),
       child: Column(
         children: [
           Container(
             height: 5,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Color(0xFF00BFA5), // Teal
-                  Color(0xFF4DD0E1), // Light cyan
-                  Color(0xFFFFA726), // Orange
-                  Color(0xFFFFB74D), // Light orange
+                  Color(0xFF00BFA5),
+                  Color(0xFF4DD0E1),
+                  Color(0xFFFFA726),
+                  Color(0xFFFFB74D),
                 ],
-                stops: [0.0, 0.33, 0.66, 1.0],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
               ),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
-              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                QuestionnaireDialog(onComplete: _closeQuestionnaire),
-              ],
-            ),
-          ),
+          child,
         ],
       ),
     );
   }
 
-  Widget _buildInsightCard() {
-    return Container(
+  Widget _buildCheckInContent() {
+    final localizations = AppLocalizations.of(context)!;
+
+    return Padding(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F9F8),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00796B),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFE0F7FA),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
-                  Icons.psychology_outlined,
-                  color: Colors.white,
+                  Icons.checklist,
+                  color: Color(0xFF00BFA5),
                   size: 24,
                 ),
               ),
-              const SizedBox(width: 15),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "PERSONALIZED INSIGHT",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF00796B),
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      "Your stress level has increased this week. Try a short breathing exercise to reset.",
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
-                    ),
-                  ],
+              const SizedBox(width: 12),
+              Text(
+                localizations.quickDailyCheckIn,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ElevatedButton(
-              onPressed: () {},
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF009688),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                elevation: 0,
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("Start Exercise"),
-                  SizedBox(width: 5),
-                  Icon(Icons.chevron_right, size: 18),
-                ],
-              ),
-            ),
+          const SizedBox(height: 8),
+          Text(
+            localizations.todaysFocus,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF757575)),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: _buildStatusText()),
+              _buildActionButton(),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMindCareCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF004D40), Color(0xFF00796B)],
+  Widget _buildStatusText() {
+    final localizations = AppLocalizations.of(context)!;
+
+    if (_isLoading) {
+      return Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Color(0xFF00BFA5),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            localizations.checking,
+            style: const TextStyle(fontSize: 12, color: Color(0xFF757575)),
+          ),
+        ],
+      );
+    }
+
+    if (_isCompleted) {
+      return Row(
+        children: [
+          const Icon(Icons.check_circle, color: Color(0xFF00BFA5), size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              localizations.completedTodayCheckIn,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF00BFA5),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        const Icon(Icons.access_time, size: 16, color: Color(0xFF757575)),
+        const SizedBox(width: 4),
+        Text(
+          "17 ${localizations.questions}",
+          style: const TextStyle(fontSize: 12, color: Color(0xFF757575)),
         ),
-        borderRadius: BorderRadius.circular(24),
+      ],
+    );
+  }
+
+  Widget _buildActionButton() {
+    final localizations = AppLocalizations.of(context)!;
+
+    return ElevatedButton(
+      onPressed: _isLoading
+          ? null
+          : _isCompleted
+          ? _onReview
+          : () => _toggleQuestionnaire(),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: _isLoading
+            ? Colors.grey[300]
+            : const Color(0xFF00BFA5),
+        foregroundColor: _isLoading ? Colors.grey[600] : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        elevation: 0,
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.white24,
-            child: Icon(
-              Icons.chat_bubble_outline,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 15),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Talk to MindCare",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-                Text(
-                  "Your AI companion is ready to help.",
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white70,
-              size: 18,
-            ),
-          ),
+          Text(_isCompleted ? localizations.review : localizations.start),
+          const SizedBox(width: 5),
+          const Icon(Icons.chevron_right, size: 18),
         ],
       ),
     );
   }
 
-  Widget _buildJournalCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFECB3),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFFFD54F), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.edit_note,
-                  color: Color(0xFFFFA000),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 15),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Daily Reflection",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.brown,
-                      ),
-                    ),
-                    Text(
-                      "Write down your thoughts...",
-                      style: TextStyle(fontSize: 13, color: Colors.brown),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+  Widget _buildTalkToMindCareCard(AppLocalizations localizations) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.pushNamed(context, '/chatbot');
+      },
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF00897B), Color(0xFF00695C)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          const SizedBox(height: 15),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {},
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.brown,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  side: const BorderSide(color: Color(0xFFFFD54F)),
-                ),
-              ),
-              child: const Text("Write Entry"),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF00897B).withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    localizations.talkToMindCare,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    localizations.aiCompanionReady,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.9),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward,
+              color: Colors.white.withOpacity(0.9),
+              size: 24,
+            ),
+          ],
+        ),
       ),
     );
   }

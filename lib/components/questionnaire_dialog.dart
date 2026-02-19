@@ -1,488 +1,437 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/questionnaire_service.dart';
 
 class QuestionnaireDialog extends StatefulWidget {
   final VoidCallback onComplete;
+  final VoidCallback? onClose;
 
-  const QuestionnaireDialog({super.key, required this.onComplete});
+  const QuestionnaireDialog({
+    super.key,
+    required this.onComplete,
+    this.onClose,
+  });
 
   @override
   State<QuestionnaireDialog> createState() => _QuestionnaireDialogState();
 }
 
 class _QuestionnaireDialogState extends State<QuestionnaireDialog> {
-  String _currentCategory = 'stress';
-  int _currentQuestionIndex = 0;
-  Map<String, List<int>> _answers = {
-    'stress': [],
-    'anxiety': [],
-    'loneliness': [],
+  int _categoryIndex = 0;
+  int _questionIndex = 0;
+  bool _isSubmitting = false;
+
+  final Map<int, List<int?>> _responses = {
+    0: List.filled(6, null),
+    1: List.filled(6, null),
+    2: List.filled(6, null),
   };
 
-  final Map<String, List<Map<String, dynamic>>> _questions = {
-    'stress': [
-      {
-        'question': 'How stressed have you felt today on a scale of 1-5?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Have you felt overwhelmed by your responsibilities?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Were you able to take breaks when needed?',
-        'type': 'scale',
-      },
-      {
-        'question':
-            'Did physical tension (headache, tight shoulders) affect you?',
-        'type': 'scale',
-      },
-      {
-        'question': 'How well did you manage stressful situations today?',
-        'type': 'scale',
-      },
-    ],
-    'anxiety': [
-      {
-        'question': 'How anxious have you felt today on a scale of 1-5?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Did you experience racing thoughts or excessive worry?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Were you able to focus on tasks without feeling restless?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Did you avoid any situations due to anxiety?',
-        'type': 'scale',
-      },
-      {
-        'question': 'How well did you sleep due to anxious thoughts?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Did you practice any calming techniques today?',
-        'type': 'scale',
-      },
-    ],
-    'loneliness': [
-      {
-        'question': 'How connected did you feel to others today?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Did you have meaningful conversations with someone?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Did you feel isolated or left out at any point?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Were you able to reach out to someone when needed?',
-        'type': 'scale',
-      },
-      {
-        'question': 'Do you feel you have people who understand you?',
-        'type': 'scale',
-      },
-      {
-        'question':
-            'How satisfied are you with your social interactions today?',
-        'type': 'scale',
-      },
-    ],
-  };
+  int? get _currentResponse => _responses[_categoryIndex]![_questionIndex];
+  int get _totalAnswered => _responses.values.fold(
+    0,
+    (sum, list) => sum + list.where((r) => r != null).length,
+  );
+  bool get _isLastQuestion => _categoryIndex == 2 && _questionIndex == 5;
 
-  void _answerQuestion(int answer) {
-    setState(() {
-      _answers[_currentCategory]!.add(answer);
-    });
+  List<String> _getCategories(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+    return [
+      localizations.categoryStress,
+      localizations.categoryAnxiety,
+      localizations.categoryLoneliness,
+    ];
   }
 
-  void _nextQuestion() {
-    setState(() {
-      if (_currentQuestionIndex < _questions[_currentCategory]!.length - 1) {
-        _currentQuestionIndex++;
-      } else {
-        // Move to next category
-        if (_currentCategory == 'stress') {
-          _currentCategory = 'anxiety';
-          _currentQuestionIndex = 0;
-        } else if (_currentCategory == 'anxiety') {
-          _currentCategory = 'loneliness';
-          _currentQuestionIndex = 0;
-        } else {
-          // All questions completed
-          _showCompletionMessage();
-        }
-      }
-    });
+  List<List<String>> _getQuestions(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+    return [
+      [
+        localizations.stressQ1,
+        localizations.stressQ2,
+        localizations.stressQ3,
+        localizations.stressQ4,
+        localizations.stressQ5,
+        localizations.stressQ6,
+      ],
+      [
+        localizations.anxietyQ1,
+        localizations.anxietyQ2,
+        localizations.anxietyQ3,
+        localizations.anxietyQ4,
+        localizations.anxietyQ5,
+        localizations.anxietyQ6,
+      ],
+      [
+        localizations.lonelinessQ1,
+        localizations.lonelinessQ2,
+        localizations.lonelinessQ3,
+        localizations.lonelinessQ4,
+        localizations.lonelinessQ5,
+        localizations.lonelinessQ6,
+      ],
+    ];
   }
 
-  void _showCompletionMessage() {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text("Check-In Complete"),
-          content: Text("You can now journal or start a conversation."),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                widget.onComplete();
-              },
-              child: Text("Done"),
-            ),
-          ],
-        );
-      },
-    );
+  void _goNext() {
+    final localizations = AppLocalizations.of(context)!;
+
+    if (_currentResponse == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(localizations.pleaseAnswer),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (_isLastQuestion) {
+      _submit();
+    } else if (_questionIndex < 5) {
+      setState(() => _questionIndex++);
+    } else {
+      setState(() {
+        _categoryIndex++;
+        _questionIndex = 0;
+      });
+    }
   }
 
-  void _previousQuestion() {
-    setState(() {
-      if (_currentQuestionIndex > 0) {
-        _currentQuestionIndex--;
-        _answers[_currentCategory]!.removeLast();
-      } else {
-        // Move to previous category
-        if (_currentCategory == 'anxiety') {
-          _currentCategory = 'stress';
-          _currentQuestionIndex = _questions['stress']!.length - 1;
-          _answers['anxiety']!.clear();
-        } else if (_currentCategory == 'loneliness') {
-          _currentCategory = 'anxiety';
-          _currentQuestionIndex = _questions['anxiety']!.length - 1;
-          _answers['loneliness']!.clear();
-        }
-      }
-    });
+  void _goPrevious() {
+    if (_questionIndex > 0) {
+      setState(() => _questionIndex--);
+    } else if (_categoryIndex > 0) {
+      setState(() {
+        _categoryIndex--;
+        _questionIndex = 5;
+      });
+    }
   }
 
-  int _getTotalAnsweredQuestions() {
-    return _answers['stress']!.length +
-        _answers['anxiety']!.length +
-        _answers['loneliness']!.length;
-  }
+  Future<void> _submit() async {
+    setState(() => _isSubmitting = true);
 
-  Color _getCategoryColor() {
-    switch (_currentCategory) {
-      case 'stress':
-        return const Color(0xFF00BFA5); // Teal
-      case 'anxiety':
-        return const Color(0xFF80DEEA); // Light cyan
-      case 'loneliness':
-        return const Color(0xFF00BFA5); // Teal
-      default:
-        return const Color(0xFF00BFA5);
+    try {
+      await QuestionnaireService().saveResponse(
+        stressResponses: _responses[0]!.cast<int>(),
+        anxietyResponses: _responses[1]!.cast<int>(),
+        lonelinessResponses: _responses[2]!.cast<int>(),
+      );
+
+      if (!mounted) return;
+
+      final localizations = AppLocalizations.of(context)!;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE0F7FA),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check,
+                  color: Color(0xFF00BFA5),
+                  size: 40,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                localizations.checkInComplete,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                localizations.canNowJournal,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 14),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    widget.onComplete();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00BFA5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: Text(
+                    localizations.done,
+                    style: const TextStyle(fontSize: 16, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+      setState(() => _isSubmitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentQuestions = _questions[_currentCategory]!;
-    final currentQuestion = currentQuestions[_currentQuestionIndex];
-    final totalQuestions = 17;
-    final answeredQuestions = _getTotalAnsweredQuestions();
+    final localizations = AppLocalizations.of(context)!;
+    final categories = _getCategories(context);
+    final questions = _getQuestions(context);
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      child: Container(
-        constraints: const BoxConstraints(
-          maxWidth: 600,
-          maxHeight: 400, // Adjusted to match the dynamic box size
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-              child: Container(
-                height: 6,
-                child: LinearProgressIndicator(
-                  value: answeredQuestions / totalQuestions,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    _getCategoryColor(),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
                 children: [
-                  // Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE0F7FA),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.assignment_turned_in_outlined,
-                              color: Color(0xFF00BFA5),
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text(
-                            "Daily Check-In",
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1A1A1A),
-                            ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          Navigator.of(context).maybePop();
-                          widget.onComplete();
-                        },
-                        icon: const Icon(Icons.close),
-                        iconSize: 24,
-                        color: Colors.grey[600],
-                      ),
-                    ],
+                  const Icon(
+                    Icons.checklist,
+                    color: Color(0xFF00BFA5),
+                    size: 24,
                   ),
-                  const SizedBox(height: 24),
-
-                  // Category tabs with beautiful styling
-                  Row(
-                    children: [
-                      _buildCategoryTab('Stress', 'stress'),
-                      const SizedBox(width: 10),
-                      _buildCategoryTab('Anxiety', 'anxiety'),
-                      const SizedBox(width: 10),
-                      _buildCategoryTab('Loneliness', 'loneliness'),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Progress text
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "${_currentCategory.substring(0, 1).toUpperCase()}${_currentCategory.substring(1)} • Q${_currentQuestionIndex + 1} of ${currentQuestions.length}",
-                        style: TextStyle(
-                          color: Colors.grey[700],
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        "$answeredQuestions/$totalQuestions total",
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Question
+                  const SizedBox(width: 8),
                   Text(
-                    currentQuestion['question'],
+                    localizations.dailyCheckIn,
                     style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1A1A1A),
-                      height: 1.4,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ),
-                  const SizedBox(height: 36),
-
-                  // Answer options - smaller rounded boxes
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(5, (index) {
-                      return GestureDetector(
-                        onTap: () {
-                          _answerQuestion(index + 1);
-                          Future.delayed(const Duration(milliseconds: 200), () {
-                            _nextQuestion();
-                          });
-                        },
-                        child: Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F8FA),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.grey[300]!,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              "${index + 1}",
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey[800],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Labels
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Not at all",
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          "Extremely",
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Navigation buttons
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (answeredQuestions > 0)
-                        TextButton.icon(
-                          onPressed: _previousQuestion,
-                          icon: const Icon(Icons.arrow_back, size: 18),
-                          label: const Text("Previous"),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.grey[700],
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(),
-                      Row(
-                        children: [
-                          Text(
-                            "Next",
-                            style: TextStyle(
-                              color: _getCategoryColor(),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward,
-                            size: 18,
-                            color: _getCategoryColor(),
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
                 ],
               ),
+              IconButton(
+                icon: const Icon(Icons.close, color: Colors.grey),
+                onPressed: widget.onClose ?? widget.onComplete,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildCategoryTabs(categories),
+          const SizedBox(height: 16),
+          _buildProgress(localizations, categories),
+          const SizedBox(height: 20),
+          Text(
+            questions[_categoryIndex][_questionIndex],
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              height: 1.4,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          _buildRatingButtons(),
+          const SizedBox(height: 24),
+          _buildNavigation(localizations),
+        ],
       ),
     );
   }
 
-  Widget _buildCategoryTab(String label, String category) {
-    bool isActive = _currentCategory == category;
-    bool isCompleted = category == 'stress'
-        ? _answers['stress']!.length == 5
-        : category == 'anxiety'
-        ? _answers['anxiety']!.length == 6
-        : _answers['loneliness']!.length == 6;
+  Widget _buildCategoryTabs(List<String> categories) {
+    return Row(
+      children: List.generate(3, (i) {
+        final isActive = i == _categoryIndex;
+        final isDone = i < _categoryIndex;
+        return Expanded(
+          child: Container(
+            margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? const Color(0xFF00BFA5)
+                  : isDone
+                  ? const Color(0xFFE0F7FA)
+                  : Colors.grey[200],
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  categories[i],
+                  style: TextStyle(
+                    color: isActive
+                        ? Colors.white
+                        : isDone
+                        ? const Color(0xFF00BFA5)
+                        : Colors.grey[600],
+                    fontSize: 13,
+                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+                if (isDone) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.check, color: Color(0xFF00BFA5), size: 16),
+                ],
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
 
-    Color activeColor = const Color(0xFF00BFA5);
-    Color completedColor = const Color(0xFFE0F7FA);
-    Color inactiveColor = const Color(0xFFF5F5F5);
-
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isActive
-              ? activeColor
-              : isCompleted
-              ? completedColor
-              : inactiveColor,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildProgress(
+    AppLocalizations localizations,
+    List<String> categories,
+  ) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (isCompleted && !isActive)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Icon(Icons.check_circle, size: 16, color: activeColor),
-              ),
             Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: isActive
-                    ? Colors.white
-                    : isCompleted
-                    ? activeColor
-                    : Colors.grey[600],
-              ),
+              '${categories[_categoryIndex]} • Q${_questionIndex + 1} ${localizations.ofLabel} 6',
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
+            Text(
+              '$_totalAnswered/18 ${localizations.totalAnswered}',
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+          value: _totalAnswered / 18,
+          backgroundColor: Colors.grey[200],
+          valueColor: const AlwaysStoppedAnimation(Color(0xFF00BFA5)),
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRatingButtons() {
+    final localizations = AppLocalizations.of(context)!;
+
+    return Column(
+      children: [
+        Row(
+          children: List.generate(5, (i) {
+            final rating = i + 1;
+            final isSelected = _currentResponse == rating;
+            return Expanded(
+              child: GestureDetector(
+                onTap: () => setState(
+                  () => _responses[_categoryIndex]![_questionIndex] = rating,
+                ),
+                child: Container(
+                  margin: EdgeInsets.only(right: i < 4 ? 8 : 0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? const Color(0xFF00BFA5)
+                        : Colors.grey[100],
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFF00BFA5)
+                          : Colors.grey[300]!,
+                      width: isSelected ? 2 : 1,
+                    ),
+                  ),
+                  child: Text(
+                    '$rating',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : Colors.grey[700],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              localizations.notAtAll,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            Text(
+              localizations.extremely,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNavigation(AppLocalizations localizations) {
+    return Row(
+      children: [
+        if (_categoryIndex > 0 || _questionIndex > 0)
+          TextButton.icon(
+            onPressed: _goPrevious,
+            icon: const Icon(Icons.chevron_left, size: 20),
+            label: Text(localizations.previous),
+            style: TextButton.styleFrom(foregroundColor: Colors.grey[600]),
+          ),
+        const Spacer(),
+        ElevatedButton(
+          onPressed: _isSubmitting ? null : _goNext,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF00BFA5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          ),
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _isLastQuestion
+                          ? localizations.submit
+                          : localizations.next,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right, size: 20),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

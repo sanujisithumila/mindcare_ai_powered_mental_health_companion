@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
-import 'action_cards.dart';
+import 'package:provider/provider.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/providers/mood_provider.dart';
 import 'weekly_trend_graph.dart';
 
 class MoodSelector extends StatefulWidget {
-  const MoodSelector({super.key});
+  final VoidCallback? onNavigateToCheckIn;
+
+  const MoodSelector({super.key, this.onNavigateToCheckIn});
 
   @override
   State<MoodSelector> createState() => _MoodSelectorState();
@@ -14,185 +18,218 @@ class _MoodSelectorState extends State<MoodSelector> {
   int? _selectedEmojiIndex = 2;
   bool _showConfirmation = false;
   bool _showWeeklyTrend = false;
-  bool _isMoodConfirmed = false;
 
   final List<String> emojis = ['😢', '😞', '😐', '🙂', '😄'];
-  final List<String> labels = [
-    'Very Low',
-    'Low',
-    'Neutral',
-    'Good',
-    'Excellent',
-  ];
+
+  List<String> _getLabels(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+    return [
+      localizations.veryLow,
+      localizations.low,
+      localizations.neutral,
+      localizations.good,
+      localizations.excellent,
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<MoodProvider>().loadTodayMood();
+    });
+  }
+
+  Future<void> _confirmMood() async {
+    if (_selectedEmojiIndex == null) return;
+    final labels = _getLabels(context);
+
+    try {
+      await context.read<MoodProvider>().saveMood(
+        moodRating: _selectedEmojiIndex! + 1,
+        moodLabel: labels[_selectedEmojiIndex!],
+      );
+
+      if (!mounted) return;
+      setState(() => _showConfirmation = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.moodSaved),
+          backgroundColor: const Color(0xFF009688),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${AppLocalizations.of(context)!.moodSaveError}: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Rate your overall mood today",
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1A1C1E),
+    final localizations = AppLocalizations.of(context)!;
+    final labels = _getLabels(context);
+
+    return Consumer<MoodProvider>(
+      builder: (context, moodProvider, child) {
+        final todayMood = moodProvider.todayMood;
+        final isMoodConfirmed = moodProvider.hasMoodToday;
+
+        if (todayMood != null && _selectedEmojiIndex != todayMood.rating - 1) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _selectedEmojiIndex = todayMood.rating - 1;
+                _moodRating = todayMood.rating.toDouble();
+              });
+            }
+          });
+        }
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
               ),
-            ),
-            const SizedBox(height: 4),
-
-            _isMoodConfirmed
-                ? Text(
-                    "Today: ${emojis[_selectedEmojiIndex!]} ${labels[_selectedEmojiIndex!]}",
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF009688),
-                    ),
-                  )
-                : const Text(
-                    "Tap an emoji to set your mood",
-                    style: TextStyle(fontSize: 15, color: Colors.blueGrey),
-                  ),
-
-            const SizedBox(height: 5),
-            _buildEmojiRow(),
-            const SizedBox(height: 25),
-
-            if (!_isMoodConfirmed && _showConfirmation)
-              _buildConfirmationBanner(),
-            if (_isMoodConfirmed) _buildNextCheckInBanner(),
-
-            /// ✅ SLIDER SECTION VANISHES AFTER CONFIRM
-            if (!_isMoodConfirmed) ...[
-              const SizedBox(height: 25),
-              _buildSliderLabels(),
-              _buildSlider(),
-              _buildScaleNumbers(),
             ],
-
-            const SizedBox(height: 20),
-            _buildWeeklyTrendToggle(),
-            if (_showWeeklyTrend) const WeeklyTrendGraph(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNextCheckInBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F9F8),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.assignment_turned_in, color: Color(0xFF009688)),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              "Next: Daily Check-In\nComplete it to chat with MindCare",
-              style: TextStyle(fontSize: 14, color: Color(0xFF00796B)),
-            ),
           ),
-          GestureDetector(
-            onTap: () {
-              // Navigate directly to the Quick Daily Check-In section in ActionCards
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => ActionCards(
-                    onStartQuestionnaire: () {
-                      // Trigger the Quick Daily Check-In logic
-                      setState(() {
-                        // Logic to ensure the Quick Daily Check-In section is shown
-                      });
-                    },
-                  ),
-                ),
-              );
-            },
-            child: const CircleAvatar(
-              radius: 16,
-              backgroundColor: Color(0xFF009688),
-              child: Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmojiRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(5, (index) {
-        bool isSelected = _selectedEmojiIndex == index;
-
-        return GestureDetector(
-          onTap: _isMoodConfirmed
-              ? null
-              : () => setState(() {
-                  _selectedEmojiIndex = index;
-                  _moodRating = (index + 1).toDouble();
-                  _showConfirmation = true;
-                }),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: EdgeInsets.fromLTRB(index == 0 ? 4 : 8, 8, 8, 8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isSelected
-                      ? const Color(0x1A009688)
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: isSelected
-                        ? const Color(0xFF009688)
-                        : Colors.transparent,
-                    width: 1.5,
-                  ),
-                ),
-                child: Opacity(
-                  opacity: _isMoodConfirmed ? (isSelected ? 1.0 : 0.25) : 1.0,
-                  child: Text(
-                    emojis[index],
-                    style: const TextStyle(fontSize: 30),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
               Text(
-                labels[index],
-                style: TextStyle(
-                  fontSize: index <= 1 ? 12 : 13,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFF009688) : Colors.blueGrey,
+                localizations.rateYourMoodToday,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1A1C1E),
                 ),
               ),
+              const SizedBox(height: 4),
+              isMoodConfirmed && _selectedEmojiIndex != null
+                  ? Text(
+                      '${localizations.today}: ${emojis[_selectedEmojiIndex!]} ${labels[_selectedEmojiIndex!]}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF009688),
+                      ),
+                    )
+                  : Text(
+                      localizations.tapEmojiToSetMood,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Colors.blueGrey,
+                      ),
+                    ),
+              const SizedBox(height: 20),
+              _buildEmojiRow(isMoodConfirmed, labels),
+              const SizedBox(height: 25),
+              if (!isMoodConfirmed && _showConfirmation)
+                _buildConfirmationBanner(moodProvider.isLoading, labels),
+              if (isMoodConfirmed) _buildNextCheckInBanner(),
+              if (!isMoodConfirmed) ...[
+                const SizedBox(height: 25),
+                _buildSliderLabels(),
+                _buildSlider(),
+                _buildScaleNumbers(),
+              ],
+              if (isMoodConfirmed) ...[
+                const SizedBox(height: 16),
+                _buildViewTrendButton(),
+                if (_showWeeklyTrend) ...[
+                  const SizedBox(height: 16),
+                  const WeeklyTrendGraph(),
+                ],
+              ],
             ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEmojiRow(bool isMoodConfirmed, List<String> labels) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: List.generate(5, (index) {
+        final isSelected = _selectedEmojiIndex == index;
+        return Expanded(
+          child: GestureDetector(
+            onTap: isMoodConfirmed
+                ? null
+                : () => setState(() {
+                    _selectedEmojiIndex = index;
+                    _moodRating = (index + 1).toDouble();
+                    _showConfirmation = true;
+                  }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0x1A009688)
+                          : Colors.transparent,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF009688)
+                            : Colors.transparent,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Center(
+                      child: Opacity(
+                        opacity: isMoodConfirmed
+                            ? (isSelected ? 1.0 : 0.25)
+                            : 1.0,
+                        child: Text(
+                          emojis[index],
+                          style: const TextStyle(fontSize: 28),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    labels[index],
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: isSelected
+                          ? const Color(0xFF009688)
+                          : Colors.blueGrey,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       }),
     );
   }
 
-  Widget _buildConfirmationBanner() {
+  Widget _buildConfirmationBanner(bool isLoading, List<String> labels) {
+    final localizations = AppLocalizations.of(context)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -201,60 +238,142 @@ class _MoodSelectorState extends State<MoodSelector> {
       ),
       child: Row(
         children: [
-          RichText(
-            text: TextSpan(
-              children: [
-                const TextSpan(
-                  text: "Confirm: ",
-                  style: TextStyle(
-                    color: Color(0xFF00796B),
-                    fontWeight: FontWeight.w500,
-                    fontSize: 16,
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${localizations.confirm}: ',
+                    style: const TextStyle(
+                      color: Color(0xFF00796B),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-                TextSpan(
-                  text:
-                      "${emojis[_selectedEmojiIndex!]} ${labels[_selectedEmojiIndex!]}?",
-                  style: const TextStyle(
-                    color: Color(0xFF00796B),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                  TextSpan(
+                    text:
+                        '${emojis[_selectedEmojiIndex!]} ${labels[_selectedEmojiIndex!]}?',
+                    style: const TextStyle(
+                      color: Color(0xFF00796B),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => setState(() => _showConfirmation = false),
-            child: const Icon(Icons.close, size: 18, color: Colors.blueGrey),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () => setState(() {
-              _showConfirmation = false;
-              _isMoodConfirmed = true;
-            }),
-            child: const CircleAvatar(
-              radius: 12,
-              backgroundColor: Color(0xFF009688),
-              child: Icon(Icons.check, size: 14, color: Colors.white),
+          if (isLoading)
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else ...[
+            GestureDetector(
+              onTap: () => setState(() => _showConfirmation = false),
+              child: const Icon(Icons.close, size: 18, color: Colors.blueGrey),
             ),
-          ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: _confirmMood,
+              child: const CircleAvatar(
+                radius: 12,
+                backgroundColor: Color(0xFF009688),
+                child: Icon(Icons.check, size: 14, color: Colors.white),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
+  Widget _buildNextCheckInBanner() {
+    final localizations = AppLocalizations.of(context)!;
+    return GestureDetector(
+      onTap: widget.onNavigateToCheckIn,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF00BFA5),
+              Color(0xFF4DD0E1),
+              Color(0xFFFFA726),
+              Color(0xFFFFB74D),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.assignment_outlined,
+                color: Color(0xFF00BFA5),
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${localizations.nextCheckIn}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    localizations.completeToChatMindCare,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.95),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward,
+              color: Colors.white.withOpacity(0.9),
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSliderLabels() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4),
+    final localizations = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text("Low", style: TextStyle(color: Colors.grey, fontSize: 12)),
-          Text("Medium", style: TextStyle(color: Colors.grey, fontSize: 12)),
-          Text("High", style: TextStyle(color: Colors.grey, fontSize: 12)),
+          Text(
+            localizations.low,
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+          Text(
+            localizations.medium,
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+          Text(
+            localizations.high,
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          ),
         ],
       ),
     );
@@ -281,47 +400,53 @@ class _MoodSelectorState extends State<MoodSelector> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: List.generate(5, (i) {
-          bool isCurrent = _moodRating.toInt() == (i + 1);
-          return Text(
-            "${i + 1}",
+        children: List.generate(
+          5,
+          (index) => Text(
+            '${index + 1}',
             style: TextStyle(
-              fontSize: 14,
-              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-              color: isCurrent ? Colors.black87 : Colors.grey,
+              fontSize: 12,
+              fontWeight: _selectedEmojiIndex == index
+                  ? FontWeight.bold
+                  : FontWeight.normal,
+              color: _selectedEmojiIndex == index
+                  ? const Color(0xFF009688)
+                  : Colors.grey,
             ),
-          );
-        }),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildWeeklyTrendToggle() {
-    return Center(
-      child: GestureDetector(
-        onTap: () => setState(() => _showWeeklyTrend = !_showWeeklyTrend),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.bar_chart, color: Color(0xFF009688), size: 18),
-            const SizedBox(width: 4),
-            const Text(
-              "View Weekly Mood Trend",
-              style: TextStyle(
-                color: Color(0xFF009688),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
+  Widget _buildViewTrendButton() {
+    final localizations = AppLocalizations.of(context)!;
+    return GestureDetector(
+      onTap: () => setState(() => _showWeeklyTrend = !_showWeeklyTrend),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.show_chart, color: Color(0xFF00BFA5), size: 18),
+          const SizedBox(width: 6),
+          Text(
+            _showWeeklyTrend
+                ? localizations.hideWeeklyTrend
+                : localizations.viewWeeklyTrend,
+            style: const TextStyle(
+              color: Color(0xFF00BFA5),
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
             ),
-            Icon(
-              _showWeeklyTrend
-                  ? Icons.keyboard_arrow_up
-                  : Icons.keyboard_arrow_down,
-              color: const Color(0xFF009688),
-              size: 20,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            _showWeeklyTrend
+                ? Icons.keyboard_arrow_up
+                : Icons.keyboard_arrow_down,
+            color: const Color(0xFF00BFA5),
+            size: 18,
+          ),
+        ],
       ),
     );
   }

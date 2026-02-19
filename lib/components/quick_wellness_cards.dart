@@ -1,29 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 
 class QuickWellnessCards extends StatelessWidget {
   const QuickWellnessCards({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     final wellnessOptions = [
       {
         'icon': Icons.air,
-        'label': 'Breathing',
+        'label': localizations.breathing,
         'color': const Color(0xFFB2DFDB),
       },
       {
         'icon': Icons.self_improvement,
-        'label': 'Meditation',
+        'label': localizations.meditation,
         'color': const Color(0xFFBBDEFB),
       },
       {
         'icon': Icons.favorite_border,
-        'label': 'Affirmations',
+        'label': localizations.affirmations,
         'color': const Color(0xFFFFCDD2),
       },
       {
         'icon': Icons.refresh,
-        'label': 'Quick Reset',
+        'label': localizations.quickReset,
         'color': const Color(0xFFFFF9C4),
       },
     ];
@@ -33,9 +36,7 @@ class QuickWellnessCards extends StatelessWidget {
       children: wellnessOptions.map((option) {
         return Expanded(
           child: GestureDetector(
-            onTap: () {
-              // Add functionality for each wellness option here
-            },
+            onTap: () {},
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 4),
               padding: const EdgeInsets.symmetric(vertical: 12),

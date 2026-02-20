@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/user_model.dart';
+import 'package:provider/provider.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import '../providers/user_provider.dart';
+import '../services/language_service.dart';
 import '../components/header_section.dart';
 import '../components/mood_selector.dart';
 import '../components/action_cards.dart';
 import '../components/questionnaire_dialog.dart';
 import '../components/tracking_card.dart';
+import '../components/daily_journal_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,26 +18,44 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  UserModel? _user;
-  bool _isLoadingUser = true;
   String _displayedMotivation = '';
   int _motivationIndex = 0;
   bool _showQuestionnaire = false;
+  bool _hasStartedTypewriter = false;
+  Locale? _previousLocale;
 
-  final List<String> _emojis = ['😢', '😞', '😐', '🙂', '😄'];
-  final List<String> _labels = [
-    'Very Low',
-    'Low',
-    'Neutral',
-    'Good',
-    'Excellent',
-  ];
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _checkInKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    _loadUser();
-    _startTypewriterEffect();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final currentLocale = context.watch<LanguageService>().currentLocale;
+
+    if (_previousLocale != null && _previousLocale != currentLocale) {
+      setState(() {
+        _displayedMotivation = '';
+        _motivationIndex = 0;
+      });
+      _startTypewriterEffect();
+    } else if (!_hasStartedTypewriter) {
+      _hasStartedTypewriter = true;
+      _startTypewriterEffect();
+    }
+
+    _previousLocale = currentLocale;
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _startTypewriterEffect() {
@@ -57,73 +77,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _getMotivation() {
+    final localizations = AppLocalizations.of(context)!;
     final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) return 'Start your day with a calm mind.';
-    if (hour >= 12 && hour < 15)
-      return 'Keep going. You are doing better than you think.';
-    if (hour >= 15 && hour < 18)
-      return 'Every sunset is an opportunity to reset.';
-    return 'Slow down, breathe, and give yourself rest.';
-  }
-
-  Future<void> _loadUser() async {
-    try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser == null) return;
-
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get();
-
-      if (doc.exists) {
-        setState(() {
-          _user = UserModel.fromMap(doc.data()!);
-        });
-      }
-    } catch (e) {
-      debugPrint("Error loading user: $e");
-    } finally {
-      setState(() => _isLoadingUser = false);
-    }
-  }
-
-  void _showRatingGuide() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          "Mood Rating Guide",
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(5, (index) {
-            return ListTile(
-              leading: Text(
-                _emojis[index],
-                style: const TextStyle(fontSize: 24),
-              ),
-              title: Text(
-                _labels[index],
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text("Level ${index + 1}"),
-            );
-          }),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              "Close",
-              style: TextStyle(color: Color(0xFF009688)),
-            ),
-          ),
-        ],
-      ),
-    );
+    if (hour >= 5 && hour < 12) return localizations.motivationMorning;
+    if (hour >= 12 && hour < 15) return localizations.motivationAfternoon;
+    if (hour >= 15 && hour < 18) return localizations.motivationEvening;
+    return localizations.motivationNight;
   }
 
   void _startQuestionnaire() {
@@ -133,23 +92,22 @@ class _HomeScreenState extends State<HomeScreen> {
   void _completeQuestionnaire() {
     setState(() => _showQuestionnaire = false);
 
+    final localizations = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          "Check-In Complete!",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          localizations.checkInComplete,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        content: const Text(
-          "Thank you for completing today's check-in. Your responses have been recorded.",
-        ),
+        content: Text(localizations.checkInThankYou),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
-              "Done",
-              style: TextStyle(color: Color(0xFF009688)),
+            child: Text(
+              localizations.done,
+              style: const TextStyle(color: Color(0xFF009688)),
             ),
           ),
         ],
@@ -157,46 +115,59 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_isLoadingUser) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF009688)),
-        ),
+  void _scrollToCheckIn() {
+    final context = _checkInKey.currentContext;
+    if (context != null) {
+      Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
       );
     }
+  }
 
-    return Stack(
-      children: [
-        Scaffold(
-          backgroundColor: const Color(0xFFF8FAFF),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  HeaderSection(
-                    user: _user,
-                    displayedMotivation: _displayedMotivation,
-                    onRatingGuidePressed: _showRatingGuide,
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<UserProvider>(
+      builder: (context, userProvider, child) {
+        return Stack(
+          children: [
+            Scaffold(
+              backgroundColor: const Color(0xFFF8FAFF),
+              body: SafeArea(
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  child: Column(
+                    children: [
+                      HeaderSection(displayedMotivation: _displayedMotivation),
+                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: MoodSelector(
+                          onNavigateToCheckIn: _scrollToCheckIn,
+                        ),
+                      ),
+                      const SizedBox(height: 25),
+                      Container(
+                        key: _checkInKey,
+                        child: ActionCards(
+                          onStartQuestionnaire: _startQuestionnaire,
+                        ),
+                      ),
+                      const SizedBox(height: 25),
+                      const DailyJournalCard(),
+                      const SizedBox(height: 40),
+                      const TrackingCard(),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: MoodSelector(),
-                  ),
-                  const SizedBox(height: 25),
-                  ActionCards(onStartQuestionnaire: _startQuestionnaire),
-                  const SizedBox(height: 40),
-                  const TrackingCard(),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        if (_showQuestionnaire)
-          QuestionnaireDialog(onComplete: _completeQuestionnaire),
-      ],
+            if (_showQuestionnaire)
+              QuestionnaireDialog(onComplete: _completeQuestionnaire),
+          ],
+        );
+      },
     );
   }
 }

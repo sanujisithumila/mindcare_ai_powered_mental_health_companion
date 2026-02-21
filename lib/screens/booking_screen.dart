@@ -97,7 +97,6 @@ class _BookingScreenState extends State<BookingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Section
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               color: Colors.white,
@@ -122,7 +121,6 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
             const SizedBox(height: 4),
 
-            // Therapists List
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -134,7 +132,6 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Bottom Navigation Placeholder
             Container(
               height: 60,
               color: Colors.white,
@@ -175,7 +172,6 @@ class _BookingScreenState extends State<BookingScreen> {
               children: [
                 Row(
                   children: [
-                    // Therapist Avatar
                     Container(
                       width: 60,
                       height: 60,
@@ -227,7 +223,6 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Rating and Reviews
                 Row(
                   children: [
                     _buildStarRating(therapist.rating),
@@ -248,14 +243,12 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // Description
                 Text(
                   therapist.description,
                   style: const TextStyle(color: Colors.grey, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
 
-                // Experience and Languages
                 Row(
                   children: [
                     _buildInfoChip(
@@ -273,7 +266,6 @@ class _BookingScreenState extends State<BookingScreen> {
             ),
           ),
 
-          // Select Button
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

@@ -9,9 +9,7 @@ class ChatbotScreen extends StatefulWidget {
 
 class _ChatbotScreenState extends State<ChatbotScreen> {
   final TextEditingController _controller = TextEditingController();
-  // final ChatService _chatService = ChatService();
-  final List<Map<String, String>> _messages =
-      []; // {'role': 'user'/'bot', 'text': '...'}
+  final List<Map<String, String>> _messages = [];
 
   bool _isLoading = false;
 
@@ -24,19 +22,6 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       _isLoading = true;
     });
     _controller.clear();
-
-    //   try {
-    //     final response = await _chatService.sendMessage(text);
-    //     setState(() {
-    //       _messages.add({'role': 'bot', 'text': response});
-    //     });
-    //   } catch (e) {
-    //     setState(() {
-    //       _messages.add({'role': 'bot', 'text': 'Error: ${e.toString()}'});
-    //     });
-    //   } finally {
-    //     setState(() => _isLoading = false);
-    //   }
   }
 
   @override

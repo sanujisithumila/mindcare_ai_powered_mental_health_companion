@@ -21,9 +21,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       "image": "assets/lottie/success.json",
     },
     {
-      "title": "Connect with Professionals",
-      "subtitle":
-          "Schedule a online meeting with our MindCare specialists anytime",
+      "title": "Connect with Certified Professionals",
+      "subtitle": "Schedule online meetings with our specialists anytime",
       "image": "assets/lottie/success.json",
     },
     {
@@ -36,8 +35,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    // Audio continues automatically
+    _startAutoSlide();
+  }
 
+  void _startAutoSlide() {
     Future.doWhile(() async {
       await Future.delayed(const Duration(seconds: 3));
       if (!mounted) return false;
@@ -54,7 +55,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _pageController.dispose();
-    // Don't stop audio here
+    AudioService().stop();
     super.dispose();
   }
 
@@ -64,128 +65,140 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: _slides.length,
                 onPageChanged: (index) => setState(() => _currentPage = index),
-                itemBuilder: (context, index) {
-                  final slide = _slides[index];
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Lottie.asset(
-                        slide["image"]!,
-                        height: 250,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(height: 40),
-                      Text(
-                        slide["title"]!,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          color: Color(0xFF0E365E),
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.1,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 25),
-                        child: Text(
-                          slide["subtitle"]!,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.black54,
-                            height: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                itemBuilder: (context, index) => _buildSlide(_slides[index]),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_slides.length, (index) {
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 400),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  height: 8,
-                  width: _currentPage == index ? 20 : 8,
-                  decoration: BoxDecoration(
-                    color: _currentPage == index
-                        ? const Color(0xFF00BFA5)
-                        : Colors.black26,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 40),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: Column(
-                children: [
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, AppRoutes.signup);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00BFA5),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 55),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 3,
-                    ),
-                    child: const Text(
-                      "Create an Account",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, AppRoutes.login);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(
-                        color: Color(0xFF00BFA5),
-                        width: 1.5,
-                      ),
-                      foregroundColor: const Color(0xFF00BFA5),
-                      minimumSize: const Size(double.infinity, 55),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: const Text(
-                      "Login to MindCare",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 50),
-                ],
-              ),
-            ),
+            _buildActionButtons(),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildSlide(Map<String, String> slide) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 25),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Lottie.asset(slide["image"]!, height: 220, fit: BoxFit.contain),
+          const SizedBox(height: 30),
+          Text(
+            slide["title"]!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 26,
+              color: Color(0xFF0E365E),
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.1,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Text(
+              slide["subtitle"]!,
+              style: const TextStyle(
+                fontSize: 15,
+                color: Colors.black54,
+                height: 1.4,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildDotIndicator(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDotIndicator() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(_slides.length, (index) {
+        bool isActive = _currentPage == index;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 400),
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          height: 8,
+          width: isActive ? 20 : 8,
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFF00BFA5) : Colors.black26,
+            borderRadius: BorderRadius.circular(10),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildActionButtons() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(40, 20, 40, 30),
+      child: Column(
+        children: [
+          _buildButton(
+            text: "Create an Account",
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.signup),
+            isPrimary: true,
+          ),
+          const SizedBox(height: 16),
+          _buildButton(
+            text: "Login to MindCare",
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
+            isPrimary: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildButton({
+    required String text,
+    required VoidCallback onPressed,
+    required bool isPrimary,
+  }) {
+    return isPrimary
+        ? ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF00BFA5),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 55),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 3,
+            ),
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          )
+        : OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: Color(0xFF00BFA5), width: 1.5),
+              foregroundColor: const Color(0xFF00BFA5),
+              minimumSize: const Size(double.infinity, 55),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
+            ),
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+            ),
+          );
   }
 }

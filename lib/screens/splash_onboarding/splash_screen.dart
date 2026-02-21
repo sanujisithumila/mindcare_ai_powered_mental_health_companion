@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/auth/auth_state_handler.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,8 +13,8 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  late AnimationController _controller; // for leaves
-  late AnimationController _fadeController; // for fade + scale
+  late AnimationController _controller;
+  late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
 
@@ -28,20 +29,17 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
-    // Initialize random positions, sizes, speed for leaves
     for (int i = 0; i < _numLeaves; i++) {
       _startX.add(_random.nextDouble() * 400);
       _size.add(20 + _random.nextDouble() * 20);
       _speed.add(2 + _random.nextDouble() * 3);
     }
 
-    // Leaves animation controller
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
     )..repeat();
 
-    // Fade + scale animations for logo and text
     _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 4),
@@ -56,12 +54,29 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
 
-    // Play calm sound globally
     AudioService().play('sounds/calm_sound.mp3');
 
-    // Navigate after 10 seconds
+    Timer(const Duration(seconds: 9), () {
+      if (mounted) {
+        _fadeController.reverse();
+      }
+    });
+
     Timer(const Duration(seconds: 10), () {
-      Navigator.pushReplacementNamed(context, '/onboarding');
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          PageRouteBuilder(
+            pageBuilder: (context, animation, secondaryAnimation) =>
+                const AuthStateHandler(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  return FadeTransition(opacity: animation, child: child);
+                },
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
     });
   }
 
@@ -69,7 +84,6 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     _controller.dispose();
     _fadeController.dispose();
-    // Don't dispose AudioService().player here to continue audio
     super.dispose();
   }
 
@@ -116,34 +130,40 @@ class _SplashScreenState extends State<SplashScreen>
               opacity: _fadeAnimation,
               child: ScaleTransition(
                 scale: _scaleAnimation,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/images/logo1.png',
-                      width: 200,
-                      height: 200,
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      "Take a deep breath",
-                      style: TextStyle(
-                        fontSize: 32,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 70),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/images/logo1.png',
+                        width: 200,
+                        height: 200,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      "Your mental wellness journey starts here",
-                      style: TextStyle(
-                        fontSize: 18,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w400,
+                      const SizedBox(height: 24),
+                      const Text(
+                        "Take a deep breath",
+                        style: TextStyle(
+                          fontSize: 32,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 30),
+                        child: const Text(
+                          "Your mental wellness journey starts here",
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

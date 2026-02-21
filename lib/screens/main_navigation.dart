@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../components/custom_navbar.dart';
-import 'home_screen.dart';
-import 'chatbot_screen.dart';
-import 'booking_screen.dart';
-import 'resources_screen.dart';
-import 'profile_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/custom_navbar.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/activity_detector.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/home_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/chatbot_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/booking_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/resources/resources_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/profile_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -24,15 +25,22 @@ class _MainNavigationState extends State<MainNavigation> {
     ProfileScreen(),
   ];
 
+  void _onTabTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: CustomNavBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() => _currentIndex = index);
-        },
+    return ActivityDetector(
+      child: Scaffold(
+        body: IndexedStack(index: _currentIndex, children: _pages),
+
+        bottomNavigationBar: CustomNavBar(
+          currentIndex: _currentIndex,
+          onTap: _onTabTapped,
+        ),
       ),
     );
   }

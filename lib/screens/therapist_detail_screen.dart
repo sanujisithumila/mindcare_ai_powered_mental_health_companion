@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/therapist_model.dart';
-import 'booking_confirmation_screen.dart';
+import 'booking/booking_confirmation_screen.dart';
 
 class TherapistDetailScreen extends StatefulWidget {
   final Therapist therapist;
@@ -50,7 +50,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Therapist Header
             Container(
               padding: const EdgeInsets.all(24),
               color: Colors.white,
@@ -59,7 +58,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      // Therapist Avatar
                       Container(
                         width: 80,
                         height: 80,
@@ -136,7 +134,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // About Section
                   const Text(
                     'About',
                     style: TextStyle(
@@ -156,7 +153,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Experience and Languages
                   Row(
                     children: [
                       _buildDetailItem(
@@ -174,7 +170,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Approaches
                   const Text(
                     'Approaches:',
                     style: TextStyle(
@@ -216,7 +211,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
             ),
             const SizedBox(height: 4),
 
-            // Calendar Section
             Container(
               padding: const EdgeInsets.all(24),
               color: Colors.white,
@@ -238,7 +232,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
             ),
             const SizedBox(height: 4),
 
-            // Time Slots
             Container(
               padding: const EdgeInsets.all(24),
               color: Colors.white,
@@ -300,7 +293,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
 
             const SizedBox(height: 20),
 
-            // Book Now Button
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: ElevatedButton(
@@ -420,18 +412,15 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     final lastDay = DateTime(now.year, now.month + 1, 0);
     final daysInMonth = lastDay.day;
 
-    // Generate days
     List<DateTime> days = [];
     for (int i = 0; i < daysInMonth; i++) {
       days.add(DateTime(now.year, now.month, i + 1));
     }
 
-    // Get day names
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
     return Column(
       children: [
-        // Month Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -461,7 +450,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
         ),
         const SizedBox(height: 16),
 
-        // Day Names
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -485,7 +473,6 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
         ),
         const SizedBox(height: 8),
 
-        // Calendar Days
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

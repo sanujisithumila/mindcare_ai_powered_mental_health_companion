@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'auth_service.dart';
 
@@ -11,9 +12,12 @@ class SessionService {
   final AuthService _authService = AuthService();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
-  static const Duration sessionTimeout = Duration(minutes: 5);
-  static const Duration idleTimeout = Duration(minutes: 2);
-  static const Duration tokenRefreshInterval = Duration(minutes: 1);
+  // Production session values (test values were: sessionTimeout=5m, idleTimeout=2m, tokenRefreshInterval=1m)
+  static const Duration sessionTimeout = Duration(hours: 8);
+  static const Duration idleTimeout = Duration(minutes: 30);
+  static const Duration tokenRefreshInterval = Duration(
+    minutes: 55,
+  ); // Firebase tokens expire every 60 min
 
   Timer? _sessionTimer;
   Timer? _idleTimer;
@@ -48,7 +52,7 @@ class SessionService {
     _startIdleTimer();
     _startTokenRefreshTimer();
 
-    print('✅ Session initialized for user: ${user.email}');
+    debugPrint('Session initialized for user: ${user.email}');
   }
 
   void recordActivity() {
@@ -60,7 +64,7 @@ class SessionService {
   void _startSessionTimer() {
     _sessionTimer?.cancel();
     _sessionTimer = Timer(sessionTimeout, () async {
-      print('⏰ Session timeout reached - logging out');
+      debugPrint('Session timeout reached - logging out');
       await _handleSessionExpiry('Session expired. Please log in again.');
     });
   }
@@ -73,7 +77,7 @@ class SessionService {
       final idleDuration = now.difference(lastActivity);
 
       if (idleDuration >= idleTimeout) {
-        print('⏰ Idle timeout reached - logging out');
+        debugPrint('Idle timeout reached - logging out');
         await _handleSessionExpiry(
           'You have been logged out due to inactivity.',
         );
@@ -90,17 +94,17 @@ class SessionService {
     _tokenRefreshTimer = Timer.periodic(tokenRefreshInterval, (timer) async {
       final refreshed = await _authService.refreshToken();
       if (refreshed == null) {
-        print('❌ Token refresh failed - session may be invalid');
+        debugPrint('Token refresh failed - session may be invalid');
         timer.cancel();
       } else {
-        print('✅ Token refreshed successfully');
+        debugPrint('Token refreshed successfully');
       }
     });
   }
 
   Future<void> _handleSessionExpiry(String message) async {
     await endSession();
-    print('🔐 $message');
+    debugPrint(message);
 
     if (_onSessionExpired != null) {
       _onSessionExpired!(message);
@@ -109,7 +113,7 @@ class SessionService {
     try {
       await _authService.signOut();
     } catch (e) {
-      print('Error during session expiry logout: $e');
+      debugPrint('Error during session expiry logout: $e');
     }
   }
 
@@ -131,7 +135,7 @@ class SessionService {
       final startTime = DateTime.parse(sessionStart);
       final now = DateTime.now();
       if (now.difference(startTime) > sessionTimeout) {
-        print('⏰ Session expired based on duration');
+        debugPrint('Session expired based on duration');
         await endSession();
         return false;
       }
@@ -140,7 +144,7 @@ class SessionService {
       if (lastActivity != null) {
         final lastActivityTime = DateTime.parse(lastActivity);
         if (now.difference(lastActivityTime) > idleTimeout) {
-          print('⏰ Session expired due to inactivity');
+          debugPrint('Session expired due to inactivity');
           await endSession();
           return false;
         }
@@ -149,7 +153,7 @@ class SessionService {
       await initializeSession();
       return true;
     } catch (e) {
-      print('❌ Session validation error: $e');
+      debugPrint('Session validation error: $e');
       return false;
     }
   }
@@ -170,7 +174,7 @@ class SessionService {
       );
       await _secureStorage.write(key: _keySessionValid, value: 'true');
     } catch (e) {
-      print('❌ Error saving session info: $e');
+      debugPrint('Error saving session info: $e');
     }
   }
 
@@ -190,7 +194,7 @@ class SessionService {
     await _secureStorage.delete(key: _keyLastActivity);
     await _secureStorage.write(key: _keySessionValid, value: 'false');
 
-    print('🔐 Session ended and cleaned up');
+    debugPrint('Session ended and cleaned up');
   }
 
   Duration? getSessionTimeRemaining() {

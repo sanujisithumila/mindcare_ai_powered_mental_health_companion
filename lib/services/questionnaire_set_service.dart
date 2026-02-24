@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/questionnaire_set_model.dart';
 
 class QuestionnaireSetService {
@@ -9,9 +9,6 @@ class QuestionnaireSetService {
   QuestionnaireSetService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  String? get _userId => _auth.currentUser?.uid;
 
   Future<void> initializeDefaultQuestionnaires() async {
     try {
@@ -22,7 +19,7 @@ class QuestionnaireSetService {
           .get();
 
       if (existing.docs.isNotEmpty) {
-        print('✅ Questionnaires already initialized');
+        debugPrint('Questionnaires already initialized');
         return;
       }
 
@@ -292,9 +289,9 @@ class QuestionnaireSetService {
           .collection('questionnaire_sets')
           .add(setV2.toFirestore());
 
-      print('✅ Successfully initialized questionnaire sets');
+      debugPrint('Successfully initialized questionnaire sets');
     } catch (e) {
-      print('❌ Error initializing questionnaires: $e');
+      debugPrint('Error initializing questionnaires: $e');
       rethrow;
     }
   }
@@ -311,7 +308,7 @@ class QuestionnaireSetService {
       final randomIndex = DateTime.now().millisecond % snapshot.docs.length;
       return QuestionnaireSetModel.fromFirestore(snapshot.docs[randomIndex]);
     } catch (e) {
-      print('Error fetching questionnaire: $e');
+      debugPrint('Error fetching questionnaire: $e');
       return null;
     }
   }
@@ -327,7 +324,7 @@ class QuestionnaireSetService {
       if (snapshot.docs.isEmpty) return null;
       return QuestionnaireSetModel.fromFirestore(snapshot.docs.first);
     } catch (e) {
-      print('Error fetching questionnaire by name: $e');
+      debugPrint('Error fetching questionnaire by name: $e');
       return null;
     }
   }
@@ -343,7 +340,7 @@ class QuestionnaireSetService {
           .map((doc) => QuestionnaireSetModel.fromFirestore(doc))
           .toList();
     } catch (e) {
-      print('Error fetching all questionnaires: $e');
+      debugPrint('Error fetching all questionnaires: $e');
       return [];
     }
   }
@@ -360,9 +357,9 @@ class QuestionnaireSetService {
             'isActive': isActive,
             'updatedAt': FieldValue.serverTimestamp(),
           });
-      print('✅ Updated questionnaire status');
+      debugPrint('Updated questionnaire status');
     } catch (e) {
-      print('Error updating questionnaire status: $e');
+      debugPrint('Error updating questionnaire status: $e');
       rethrow;
     }
   }

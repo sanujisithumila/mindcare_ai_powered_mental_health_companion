@@ -12,6 +12,16 @@ class MoodService {
 
   String? get _userId => _auth.currentUser?.uid;
 
+  /// Subcollection path: moods/{userId}/dates/{dateKey}
+  /// All date documents for a user live inside one user document — no clutter.
+  CollectionReference<Map<String, dynamic>> get _datesRef {
+    if (_userId == null) throw Exception('User not authenticated');
+    return _firestore.collection('moods').doc(_userId).collection('dates');
+  }
+
+  DocumentReference<Map<String, dynamic>> _moodDoc(String dateKey) =>
+      _datesRef.doc(dateKey);
+
   Future<void> saveMood({
     required int moodRating,
     required String moodLabel,
@@ -29,22 +39,14 @@ class MoodService {
       timestamp: today,
     );
 
-    await _firestore
-        .collection('moods')
-        .doc('${_userId}_$dateKey')
-        .set(mood.toFirestore());
+    await _moodDoc(dateKey).set(mood.toFirestore());
   }
 
   Future<MoodModel?> getTodayMood() async {
     if (_userId == null) return null;
 
-    final today = DateTime.now();
-    final dateKey = _formatDate(today);
-
-    final doc = await _firestore
-        .collection('moods')
-        .doc('${_userId}_$dateKey')
-        .get();
+    final dateKey = _formatDate(DateTime.now());
+    final doc = await _moodDoc(dateKey).get();
 
     if (!doc.exists) return null;
     return MoodModel.fromFirestore(doc);
@@ -54,37 +56,64 @@ class MoodService {
     if (_userId == null) return [];
 
     final today = DateTime.now();
-    final weekAgo = today.subtract(const Duration(days: 7));
+    final monday = today.subtract(Duration(days: today.weekday - 1));
 
-    final snapshot = await _firestore
-        .collection('moods')
-        .where('userId', isEqualTo: _userId)
-        .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(weekAgo))
-        .orderBy('timestamp', descending: false)
-        .get();
+    final List<Future<DocumentSnapshot>> fetches = [];
+    for (int i = 0; i < 7; i++) {
+      final date = monday.add(Duration(days: i));
+      fetches.add(_moodDoc(_formatDate(date)).get());
+    }
 
-    return snapshot.docs.map((doc) => MoodModel.fromFirestore(doc)).toList();
+    final docs = await Future.wait(fetches);
+    return docs
+        .where((d) => d.exists)
+        .map((d) => MoodModel.fromFirestore(d))
+        .toList();
   }
 
   Future<MoodModel?> getMoodByDate(DateTime date) async {
     if (_userId == null) return null;
 
-    final dateKey = _formatDate(date);
-    final doc = await _firestore
-        .collection('moods')
-        .doc('${_userId}_$dateKey')
-        .get();
-
+    final doc = await _moodDoc(_formatDate(date)).get();
     if (!doc.exists) return null;
     return MoodModel.fromFirestore(doc);
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
   Future<bool> hasMoodToday() async {
     final mood = await getTodayMood();
     return mood != null;
+  }
+
+  /// Returns the count of consecutive days with a mood log.
+  /// Counts backwards from today. If today has no entry yet, starts from
+  /// yesterday so the streak isn't reset mid-day before the user logs.
+  Future<int> getConsecutiveMoodDays() async {
+    if (_userId == null) return 0;
+
+    int streak = 0;
+    DateTime date = DateTime.now();
+    bool checkedToday = false;
+
+    for (int i = 0; i < 91; i++) {
+      final doc = await _moodDoc(_formatDate(date)).get();
+      if (!doc.exists) {
+        // If today hasn't been logged yet, skip to yesterday and keep going
+        if (!checkedToday) {
+          checkedToday = true;
+          date = date.subtract(const Duration(days: 1));
+          continue;
+        }
+        break;
+      }
+      checkedToday = true;
+      streak++;
+      date = date.subtract(const Duration(days: 1));
+    }
+
+    return streak;
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 }

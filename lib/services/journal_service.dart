@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/emotion_analysis_service.dart';
 
 class JournalModel {
   final String? id;
@@ -11,6 +13,7 @@ class JournalModel {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final bool isFavorite;
+  final EmotionProfile? emotionProfile;
 
   JournalModel({
     this.id,
@@ -22,6 +25,7 @@ class JournalModel {
     required this.createdAt,
     this.updatedAt,
     this.isFavorite = false,
+    this.emotionProfile,
   });
 
   factory JournalModel.fromFirestore(DocumentSnapshot doc) {
@@ -36,6 +40,11 @@ class JournalModel {
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
       isFavorite: data['isFavorite'] ?? false,
+      emotionProfile: data['emotionProfile'] != null
+          ? EmotionProfile.fromMap(
+              Map<String, dynamic>.from(data['emotionProfile']),
+            )
+          : null,
     );
   }
 
@@ -43,12 +52,14 @@ class JournalModel {
     return {
       'userId': userId,
       'title': title,
+      // Store the original journal text for future retrieval and analytics.
       'content': content,
       'mood': mood,
       'tags': tags,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
       'isFavorite': isFavorite,
+      'emotionProfile': emotionProfile?.toMap(),
     };
   }
 
@@ -62,6 +73,7 @@ class JournalModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isFavorite,
+    EmotionProfile? emotionProfile,
   }) {
     return JournalModel(
       id: id ?? this.id,
@@ -73,6 +85,7 @@ class JournalModel {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       isFavorite: isFavorite ?? this.isFavorite,
+      emotionProfile: emotionProfile ?? this.emotionProfile,
     );
   }
 }
@@ -87,6 +100,126 @@ class JournalService {
 
   String? get _userId => _auth.currentUser?.uid;
 
+  /// Owner-scoped subcollection:
+  /// users/{userId}/journal_entries — Firestore rules enforce uid == userId
+  CollectionReference<Map<String, dynamic>> get _entriesRef {
+    if (_userId == null) throw Exception('User not authenticated');
+    return _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('journal_entries');
+  }
+
+  // Derives AI-readable semantic tags from an emotion profile for richer
+  // personalization context (no PII — purely emotional/thematic metadata).
+  static List<String> _semanticTags(EmotionProfile ep) {
+    final tags = <String>{};
+
+    switch (ep.dominantEmotion) {
+      case 'joy':
+        tags.addAll(['achievement', 'positivity']);
+        break;
+      case 'sadness':
+        tags.addAll(['struggle', 'processing']);
+        break;
+      case 'anxiety':
+        tags.addAll(['coping', 'stress-management']);
+        break;
+      case 'anger':
+        tags.addAll(['frustration', 'emotional-release']);
+        break;
+      case 'fear':
+        tags.addAll(['vulnerability', 'courage']);
+        break;
+      case 'calm':
+        tags.addAll(['balance', 'mindfulness']);
+        break;
+    }
+
+    final kws = ep.detectedKeywords;
+    if (kws.any(
+      (k) => const {
+        'proud',
+        'proud of',
+        'accomplished',
+        'success',
+        'achieved',
+      }.contains(k),
+    )) {
+      tags.addAll(['achievement', 'self-compassion']);
+    }
+    if (kws.any(
+      (k) => const {'grateful', 'gratitude', 'blessed'}.contains(k),
+    )) {
+      tags.add('gratitude');
+    }
+    if (kws.any(
+      (k) => const {
+        'overwhelmed',
+        'not coping',
+        'falling apart',
+        'spiraling',
+      }.contains(k),
+    )) {
+      tags.add('coping');
+    }
+    if (kws.any(
+      (k) => const {'hopeful', 'looking forward', 'inspired'}.contains(k),
+    )) {
+      tags.add('hope');
+    }
+    if (kws.any((k) => const {'lonely', 'isolated', 'alone'}.contains(k))) {
+      tags.add('isolation');
+    }
+    if (kws.any(
+      (k) => const {'hurt', 'broken', 'heartbroken', 'devastated'}.contains(k),
+    )) {
+      tags.add('struggle');
+    }
+    if (kws.any(
+      (k) => const {
+        'calm',
+        'peaceful',
+        'meditated',
+        'mindful',
+        'at peace',
+      }.contains(k),
+    )) {
+      tags.add('mindfulness');
+    }
+    if (kws.any(
+      (k) => const {'motivated', 'encouragement', 'inspired'}.contains(k),
+    )) {
+      tags.add('encouragement');
+    }
+
+    if (ep.sentimentLabel == 'positive') tags.add('positive-reflection');
+    if (ep.sentimentLabel == 'negative') tags.add('emotional-processing');
+    tags.add('reflection');
+
+    return tags.toList();
+  }
+
+  // Maps detected dominant emotion to a 1–5 mood rating
+  int _moodFromEmotion(String emotion) {
+    switch (emotion) {
+      case 'joy':
+        return 5;
+      case 'calm':
+        return 4;
+      case 'sadness':
+        return 2;
+      case 'anxiety':
+        return 2;
+      case 'anger':
+        return 2;
+      case 'fear':
+        return 1;
+      default:
+        return 3;
+    }
+  }
+
   Future<String> createJournalEntry({
     required String title,
     required String content,
@@ -96,25 +229,36 @@ class JournalService {
     if (_userId == null) throw Exception('User not authenticated');
 
     try {
+      // FR-12: Run emotion keyword detection on journal content
+      final emotionProfile = EmotionAnalysisService.analyze(content);
+
+      // FR-13: Compute a dominant mood from analysis if user passed default (3)
+      final resolvedMood = mood == 3 && emotionProfile.emotionCounts.isNotEmpty
+          ? _moodFromEmotion(emotionProfile.dominantEmotion)
+          : mood;
+
+      // Merge any caller-supplied tags with auto-generated semantic tags
+      final resolvedTags = {
+        ...?tags,
+        ..._semanticTags(emotionProfile),
+      }.toList();
+
       final journal = JournalModel(
         userId: _userId!,
         title: title,
         content: content,
-        mood: mood,
-        tags: tags ?? [],
+        mood: resolvedMood,
+        tags: resolvedTags,
         createdAt: DateTime.now(),
+        emotionProfile: emotionProfile,
       );
 
-      final docRef = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .add(journal.toFirestore());
+      final docRef = await _entriesRef.add(journal.toFirestore());
 
-      print('✅ Journal entry created: ${docRef.id}');
+      debugPrint('Journal entry created: ${docRef.id}');
       return docRef.id;
     } catch (e) {
-      print('❌ Error creating journal entry: $e');
+      debugPrint('Error creating journal entry: $e');
       rethrow;
     }
   }
@@ -140,16 +284,11 @@ class JournalService {
       if (tags != null) updates['tags'] = tags;
       if (isFavorite != null) updates['isFavorite'] = isFavorite;
 
-      await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .doc(journalId)
-          .update(updates);
+      await _entriesRef.doc(journalId).update(updates);
 
-      print('✅ Journal entry updated: $journalId');
+      debugPrint('Journal entry updated: $journalId');
     } catch (e) {
-      print('❌ Error updating journal entry: $e');
+      debugPrint('Error updating journal entry: $e');
       rethrow;
     }
   }
@@ -158,16 +297,11 @@ class JournalService {
     if (_userId == null) throw Exception('User not authenticated');
 
     try {
-      await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .doc(journalId)
-          .delete();
+      await _entriesRef.doc(journalId).delete();
 
-      print('✅ Journal entry deleted: $journalId');
+      debugPrint('Journal entry deleted: $journalId');
     } catch (e) {
-      print('❌ Error deleting journal entry: $e');
+      debugPrint('Error deleting journal entry: $e');
       rethrow;
     }
   }
@@ -176,17 +310,12 @@ class JournalService {
     if (_userId == null) return null;
 
     try {
-      final doc = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .doc(journalId)
-          .get();
+      final doc = await _entriesRef.doc(journalId).get();
 
       if (!doc.exists) return null;
       return JournalModel.fromFirestore(doc);
     } catch (e) {
-      print('❌ Error fetching journal entry: $e');
+      debugPrint('Error fetching journal entry: $e');
       return null;
     }
   }
@@ -199,34 +328,29 @@ class JournalService {
     if (_userId == null) return [];
 
     try {
-      Query query = _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .orderBy('createdAt', descending: true);
+      final snapshot = await _entriesRef.get();
 
-      if (startDate != null) {
-        query = query.where(
-          'createdAt',
-          isGreaterThanOrEqualTo: Timestamp.fromDate(startDate),
-        );
-      }
-      if (endDate != null) {
-        query = query.where(
-          'createdAt',
-          isLessThanOrEqualTo: Timestamp.fromDate(endDate),
-        );
-      }
-      if (limit != null) {
-        query = query.limit(limit);
-      }
-
-      final snapshot = await query.get();
-      return snapshot.docs
+      var journals = snapshot.docs
           .map((doc) => JournalModel.fromFirestore(doc))
           .toList();
+
+      // Filter by date in Dart to avoid composite-index requirement
+      if (startDate != null) {
+        journals = journals
+            .where((j) => !j.createdAt.isBefore(startDate))
+            .toList();
+      }
+      if (endDate != null) {
+        journals = journals
+            .where((j) => !j.createdAt.isAfter(endDate))
+            .toList();
+      }
+
+      journals.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      if (limit != null) journals = journals.take(limit).toList();
+      return journals;
     } catch (e) {
-      print('❌ Error fetching journals: $e');
+      debugPrint('Error fetching journals: $e');
       return [];
     }
   }
@@ -235,19 +359,15 @@ class JournalService {
     if (_userId == null) return [];
 
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .where('mood', isEqualTo: mood)
-          .orderBy('createdAt', descending: true)
-          .get();
+      final snapshot = await _entriesRef.where('mood', isEqualTo: mood).get();
 
-      return snapshot.docs
+      final journals = snapshot.docs
           .map((doc) => JournalModel.fromFirestore(doc))
           .toList();
+      journals.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return journals;
     } catch (e) {
-      print('❌ Error fetching journals by mood: $e');
+      debugPrint('Error fetching journals by mood: $e');
       return [];
     }
   }
@@ -256,19 +376,17 @@ class JournalService {
     if (_userId == null) return [];
 
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
+      final snapshot = await _entriesRef
           .where('isFavorite', isEqualTo: true)
-          .orderBy('createdAt', descending: true)
           .get();
 
-      return snapshot.docs
+      final journals = snapshot.docs
           .map((doc) => JournalModel.fromFirestore(doc))
           .toList();
+      journals.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return journals;
     } catch (e) {
-      print('❌ Error fetching favorite journals: $e');
+      debugPrint('Error fetching favorite journals: $e');
       return [];
     }
   }
@@ -283,11 +401,10 @@ class JournalService {
 
       return allJournals.where((journal) {
         return journal.title.toLowerCase().contains(searchQuery) ||
-            journal.content.toLowerCase().contains(searchQuery) ||
             journal.tags.any((tag) => tag.toLowerCase().contains(searchQuery));
       }).toList();
     } catch (e) {
-      print('❌ Error searching journals: $e');
+      debugPrint('Error searching journals: $e');
       return [];
     }
   }
@@ -296,19 +413,17 @@ class JournalService {
     if (_userId == null) return [];
 
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
+      final snapshot = await _entriesRef
           .where('tags', arrayContains: tag)
-          .orderBy('createdAt', descending: true)
           .get();
 
-      return snapshot.docs
+      final journals = snapshot.docs
           .map((doc) => JournalModel.fromFirestore(doc))
           .toList();
+      journals.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return journals;
     } catch (e) {
-      print('❌ Error fetching journals by tag: $e');
+      debugPrint('Error fetching journals by tag: $e');
       return [];
     }
   }
@@ -326,7 +441,7 @@ class JournalService {
 
       return tagsSet.toList()..sort();
     } catch (e) {
-      print('❌ Error fetching tags: $e');
+      debugPrint('Error fetching tags: $e');
       return [];
     }
   }
@@ -339,16 +454,11 @@ class JournalService {
     if (_userId == null) return 0;
 
     try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
-          .count()
-          .get();
+      final snapshot = await _entriesRef.count().get();
 
       return snapshot.count ?? 0;
     } catch (e) {
-      print('❌ Error getting journal count: $e');
+      debugPrint('Error getting journal count: $e');
       return 0;
     }
   }
@@ -361,21 +471,20 @@ class JournalService {
       final startOfDay = DateTime(today.year, today.month, today.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
 
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('journals')
+      // Fetch today's journals using userId filter and date filter in Dart
+      final snapshot = await _entriesRef
           .where(
             'createdAt',
             isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
           )
-          .where('createdAt', isLessThan: Timestamp.fromDate(endOfDay))
-          .limit(1)
           .get();
 
-      return snapshot.docs.isNotEmpty;
+      return snapshot.docs.any((doc) {
+        final d = (doc.data()['createdAt'] as Timestamp?)?.toDate();
+        return d != null && d.isBefore(endOfDay);
+      });
     } catch (e) {
-      print('❌ Error checking if written today: $e');
+      debugPrint('Error checking if written today: $e');
       return false;
     }
   }
@@ -399,31 +508,30 @@ class JournalService {
       }
 
       int streak = 0;
-      final sortedJournals = [...journals]
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final uniqueDates = journals
+          .map(
+            (journal) => DateTime(
+              journal.createdAt.year,
+              journal.createdAt.month,
+              journal.createdAt.day,
+            ),
+          )
+          .toSet();
 
-      if (sortedJournals.isNotEmpty) {
-        DateTime checkDate = DateTime.now();
-        for (var journal in sortedJournals) {
-          final journalDate = DateTime(
-            journal.createdAt.year,
-            journal.createdAt.month,
-            journal.createdAt.day,
-          );
-          final checkDateOnly = DateTime(
-            checkDate.year,
-            checkDate.month,
-            checkDate.day,
-          );
+      final today = DateTime.now();
+      final todayDate = DateTime(today.year, today.month, today.day);
+      final yesterdayDate = todayDate.subtract(const Duration(days: 1));
 
-          if (journalDate.isAtSameMomentAs(checkDateOnly) ||
-              journalDate.isBefore(checkDateOnly)) {
-            streak++;
-            checkDate = checkDate.subtract(const Duration(days: 1));
-          } else {
-            break;
-          }
-        }
+      DateTime? checkDate;
+      if (uniqueDates.contains(todayDate)) {
+        checkDate = todayDate;
+      } else if (uniqueDates.contains(yesterdayDate)) {
+        checkDate = yesterdayDate;
+      }
+
+      while (checkDate != null && uniqueDates.contains(checkDate)) {
+        streak++;
+        checkDate = checkDate.subtract(const Duration(days: 1));
       }
 
       final favoriteCount = journals.where((j) => j.isFavorite).length;
@@ -435,13 +543,75 @@ class JournalService {
         'favoriteCount': favoriteCount,
       };
     } catch (e) {
-      print('❌ Error calculating journal stats: $e');
+      debugPrint('Error calculating journal stats: $e');
       return {
         'totalEntries': 0,
         'moodDistribution': <int, int>{},
         'streak': 0,
         'favoriteCount': 0,
       };
+    }
+  }
+
+  // Returns AI-safe summaries of recent journals for chatbot context (FR-17).
+  // Raw content is never included — only derived analytics and semantic tags.
+  Future<List<Map<String, dynamic>>> getRecentJournalSummaries({
+    int count = 3,
+  }) async {
+    if (_userId == null) return [];
+    try {
+      final journals = await getAllJournals(limit: count);
+      return journals.map((j) {
+        return {
+          'date': j.createdAt.toIso8601String().split('T').first,
+          'insight': j.emotionProfile?.insight ?? '',
+          'tags': j.tags,
+          'mood': j.mood,
+          'dominantEmotion': j.emotionProfile?.dominantEmotion ?? 'neutral',
+          'sentimentLabel': j.emotionProfile?.sentimentLabel ?? 'neutral',
+        };
+      }).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // Returns aggregated emotion trend across recent journals (FR-13 / FR-18)
+  Future<Map<String, dynamic>> getEmotionTrend({int days = 7}) async {
+    if (_userId == null) return {};
+    try {
+      final since = DateTime.now().subtract(Duration(days: days));
+      final journals = await getAllJournals(startDate: since);
+      if (journals.isEmpty) return {};
+
+      final emotionTotals = <String, int>{};
+      int analyzed = 0;
+
+      for (final j in journals) {
+        final ep = j.emotionProfile;
+        if (ep != null) {
+          ep.emotionCounts.forEach((k, v) {
+            emotionTotals[k] = (emotionTotals[k] ?? 0) + v;
+          });
+          analyzed++;
+        }
+      }
+
+      if (analyzed == 0) return {};
+
+      final dominant = emotionTotals.isEmpty
+          ? 'neutral'
+          : emotionTotals.entries
+                .reduce((a, b) => a.value > b.value ? a : b)
+                .key;
+
+      return {
+        'dominantEmotion': dominant,
+        'emotionTotals': emotionTotals,
+        'entriesAnalyzed': analyzed,
+      };
+    } catch (_) {
+      return {};
     }
   }
 }

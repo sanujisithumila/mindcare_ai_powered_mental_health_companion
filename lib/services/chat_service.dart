@@ -177,6 +177,13 @@ class ChatService {
     'i am falling apart',
   ];
 
+  static const List<String> _tier2EscalationPhrases = [
+    'need urgent help',
+    'not safe mentally',
+    'breaking down',
+    'spiraling',
+  ];
+
   static const Map<String, List<String>> _snippetKeywords = {
     'anxiety': ['anxious', 'anxiety', 'panic', 'panic attack'],
     'stress': ['stress', 'stressed', 'overwhelmed'],
@@ -605,7 +612,9 @@ Rules:
     final lower = text.toLowerCase();
     final tier1 = _tier1Keywords.any(lower.contains);
     if (tier1) return const _CrisisAssessment(tier1: true, tier2: false);
-    final tier2 = _tier2Keywords.any(lower.contains);
+    final tier2 =
+        _tier2Keywords.any(lower.contains) ||
+        _tier2EscalationPhrases.any(lower.contains);
     return _CrisisAssessment(tier1: false, tier2: tier2);
   }
 

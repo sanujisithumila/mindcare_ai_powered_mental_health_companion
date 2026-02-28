@@ -26,10 +26,14 @@ class AuthService {
     }
 
     await _firestore.collection('users').doc(user.uid).set({
-      'fullName': fullName,
+      'fullName': fullName, // §1: field name admin dashboard reads
       'email': email,
       'phone': cleanPhone,
+      'role': 'user', // §1: identifies account type for admin
+      'status': 'active', // §1: default active on signup
+      'fcmToken': '', // §1: populated after FCM registration
       'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
     });
 
     return user;
@@ -40,7 +44,20 @@ class AuthService {
       email: email,
       password: password,
     );
-    return userCred.user;
+
+    final user = userCred.user!;
+
+    // §2a: Check suspension before allowing entry
+    final snap = await _firestore.collection('users').doc(user.uid).get();
+    if (snap.exists && snap.data()?['status'] == 'suspended') {
+      await _auth.signOut();
+      throw FirebaseAuthException(
+        code: 'account-suspended',
+        message: 'Your account has been suspended. Please contact support.',
+      );
+    }
+
+    return user;
   }
 
   Future<User?> signInWithGoogle() async {
@@ -54,17 +71,73 @@ class AuthService {
       idToken: googleAuth.idToken,
     );
 
-    UserCredential userCred = await _auth.signInWithCredential(credential);
+    User user;
 
-    User user = userCred.user!;
+    // If already signed in, link Google as an additional provider instead of
+    // replacing the existing account (preserves email/password + Google).
+    if (_auth.currentUser != null) {
+      try {
+        final linked = await _auth.currentUser!.linkWithCredential(credential);
+        user = linked.user!;
+      } on FirebaseAuthException catch (e) {
+        // Already linked with this provider — just sign in normally
+        if (e.code == 'credential-already-in-use' ||
+            e.code == 'provider-already-linked') {
+          final userCred = await _auth.signInWithCredential(credential);
+          user = userCred.user!;
+        } else {
+          rethrow;
+        }
+      }
+    } else {
+      try {
+        final userCred = await _auth.signInWithCredential(credential);
+        user = userCred.user!;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'account-exists-with-different-credential') {
+          // An account with this email already exists under a different provider.
+          // Sign in with the existing account to get a User, then link Google.
+          final email = e.email;
+          if (email == null) rethrow;
+          // ignore: deprecated_member_use
+          final methods = await _auth.fetchSignInMethodsForEmail(email);
+          if (methods.contains('password')) {
+            // Cannot auto-link without the password — surface a clear error
+            throw FirebaseAuthException(
+              code: 'link-required',
+              message:
+                  'An account with this email already exists. '
+                  'Please sign in with your email and password first, '
+                  'then link Google from your profile.',
+            );
+          }
+          rethrow;
+        }
+        rethrow;
+      }
+    }
 
     final doc = await _firestore.collection('users').doc(user.uid).get();
+
+    // §2a: Check suspension for existing users (Google)
+    if (doc.exists && doc.data()?['status'] == 'suspended') {
+      await _auth.signOut();
+      await GoogleSignIn().signOut();
+      throw FirebaseAuthException(
+        code: 'account-suspended',
+        message: 'Your account has been suspended. Please contact support.',
+      );
+    }
 
     if (!doc.exists) {
       await _firestore.collection('users').doc(user.uid).set({
         'fullName': user.displayName ?? '',
         'email': user.email ?? '',
+        'role': 'user',
+        'status': 'active',
+        'fcmToken': '',
         'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
     }
 
@@ -82,17 +155,69 @@ class AuthService {
       result.accessToken!.tokenString,
     );
 
-    UserCredential userCred = await _auth.signInWithCredential(credential);
+    User user;
 
-    User user = userCred.user!;
+    // If already signed in, link Facebook as an additional provider instead of
+    // replacing the existing account.
+    if (_auth.currentUser != null) {
+      try {
+        final linked = await _auth.currentUser!.linkWithCredential(credential);
+        user = linked.user!;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'credential-already-in-use' ||
+            e.code == 'provider-already-linked') {
+          final userCred = await _auth.signInWithCredential(credential);
+          user = userCred.user!;
+        } else {
+          rethrow;
+        }
+      }
+    } else {
+      try {
+        final userCred = await _auth.signInWithCredential(credential);
+        user = userCred.user!;
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'account-exists-with-different-credential') {
+          final email = e.email;
+          if (email == null) rethrow;
+          // ignore: deprecated_member_use
+          final methods = await _auth.fetchSignInMethodsForEmail(email);
+          if (methods.contains('password')) {
+            throw FirebaseAuthException(
+              code: 'link-required',
+              message:
+                  'An account with this email already exists. '
+                  'Please sign in with your email and password first, '
+                  'then link Facebook from your profile.',
+            );
+          }
+          rethrow;
+        }
+        rethrow;
+      }
+    }
 
     final doc = await _firestore.collection('users').doc(user.uid).get();
+
+    // §2a: Check suspension for existing users (Facebook)
+    if (doc.exists && doc.data()?['status'] == 'suspended') {
+      await _auth.signOut();
+      await FacebookAuth.instance.logOut();
+      throw FirebaseAuthException(
+        code: 'account-suspended',
+        message: 'Your account has been suspended. Please contact support.',
+      );
+    }
 
     if (!doc.exists) {
       await _firestore.collection('users').doc(user.uid).set({
         'fullName': user.displayName ?? '',
         'email': user.email ?? '',
+        'role': 'user',
+        'status': 'active',
+        'fcmToken': '',
         'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
     }
 
@@ -131,6 +256,17 @@ class AuthService {
 
   Future<void> signOut() async {
     try {
+      // §5c: Clear FCM token before signing out so stale devices don't receive notifications
+      try {
+        final uid = _auth.currentUser?.uid;
+        if (uid != null) {
+          await _firestore.collection('users').doc(uid).update({
+            'fcmToken': '',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      } catch (_) {}
+
       await _auth.signOut();
       try {
         await GoogleSignIn().signOut();

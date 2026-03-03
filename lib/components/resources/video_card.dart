@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../models/video_model.dart';
-import '../screens/resources/video_player_screen.dart';
+import '../../models/video_model.dart';
+import '../../screens/resources/video_player_screen.dart';
 
 class VideoCard extends StatelessWidget {
   final VideoModel video;
@@ -11,14 +11,14 @@ class VideoCard extends StatelessWidget {
   final Color categoryColor;
 
   const VideoCard({
-    Key? key,
+    super.key,
     required this.video,
     required this.primaryBlue,
     required this.accentGreen,
     required this.lightBlue,
     required this.softTeal,
     required this.categoryColor,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class VideoCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -73,7 +73,7 @@ class VideoCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.7),
+                        color: Colors.black.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -90,7 +90,7 @@ class VideoCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: accentGreen.withOpacity(0.9),
+                          color: accentGreen.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -118,7 +118,7 @@ class VideoCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: categoryColor.withOpacity(0.2),
+                          color: categoryColor.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(

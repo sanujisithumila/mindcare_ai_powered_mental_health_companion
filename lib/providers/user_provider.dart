@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:io';
 import '../models/user_model.dart';
+import '../services/cloudinary_service.dart';
 import '../services/session_service.dart';
 
 class UserProvider with ChangeNotifier {
@@ -21,15 +23,9 @@ class UserProvider with ChangeNotifier {
   UserProvider() {
     _auth.authStateChanges().listen((User? firebaseUser) async {
       if (firebaseUser != null) {
-        final sessionValid = await _sessionService.validateSession();
-        if (sessionValid) {
-          await fetchUser(firebaseUser.uid);
-          if (!_sessionService.isSessionActive) {
-            await _sessionService.initializeSession();
-          }
-        } else {
-          await _sessionService.endSession();
-          clearUser();
+        await fetchUser(firebaseUser.uid);
+        if (!_sessionService.isSessionActive) {
+          await _sessionService.initializeSession();
         }
       } else {
         await _sessionService.endSession();
@@ -130,7 +126,9 @@ class UserProvider with ChangeNotifier {
           uid: _user!.uid,
           fullName: newName.trim(),
           email: _user!.email,
+          phone: _user!.phone,
           createdAt: _user!.createdAt,
+          photoUrl: _user!.photoUrl,
         );
       }
 
@@ -179,7 +177,9 @@ class UserProvider with ChangeNotifier {
           uid: _user!.uid,
           fullName: _user!.fullName,
           email: newEmail.trim(),
+          phone: _user!.phone,
           createdAt: _user!.createdAt,
+          photoUrl: _user!.photoUrl,
         );
       }
 
@@ -196,6 +196,58 @@ class UserProvider with ChangeNotifier {
     }
   }
 
+  Future<String?> updateProfilePhoto(File imageFile) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return null;
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final url = await CloudinaryService().uploadImage(
+        filePath: imageFile.path,
+        folder: 'profile_photos',
+        publicId: '${currentUser.uid}_${DateTime.now().millisecondsSinceEpoch}',
+      );
+
+      if (url == null) {
+        throw Exception('Cloudinary upload returned null URL');
+      }
+
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'photoUrl': url,
+      });
+
+      if (_user != null) {
+        _user = UserModel(
+          uid: _user!.uid,
+          fullName: _user!.fullName,
+          email: _user!.email,
+          phone: _user!.phone,
+          createdAt: _user!.createdAt,
+          photoUrl: url,
+        );
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return url;
+    } catch (e) {
+      _isLoading = false;
+      _error = e.toString();
+      notifyListeners();
+      debugPrint('Update photo failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> logout() async {
+    await _auth.signOut();
+    await _sessionService.endSession();
+    clearUser();
+    debugPrint("User logged out successfully");
+  }
+
   void clearUser() {
     _user = null;
     _error = null;
@@ -208,6 +260,53 @@ class UserProvider with ChangeNotifier {
     final currentUser = _auth.currentUser;
     if (currentUser != null) {
       await fetchUser(currentUser.uid);
+    }
+  }
+
+  Future<bool> updateUserPhone(String newPhone) async {
+    final currentUser = _auth.currentUser;
+
+    if (currentUser == null) {
+      _error = 'No user logged in';
+      notifyListeners();
+      return false;
+    }
+
+    if (newPhone.trim().isEmpty) {
+      _error = 'Phone number cannot be empty';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await _firestore.collection('users').doc(currentUser.uid).update({
+        'phone': newPhone.trim(),
+      });
+
+      if (_user != null) {
+        _user = UserModel(
+          uid: _user!.uid,
+          fullName: _user!.fullName,
+          email: _user!.email,
+          phone: newPhone.trim(),
+          createdAt: _user!.createdAt,
+          photoUrl: _user!.photoUrl,
+        );
+      }
+
+      _error = null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      debugPrint('Update phone failed: $e');
+      return false;
     }
   }
 

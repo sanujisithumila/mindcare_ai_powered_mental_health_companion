@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import '../models/video_model.dart';
 
 class VideoService {
@@ -9,30 +13,43 @@ class VideoService {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final Map<String, int> _durationCache = <String, int>{};
 
   String? get _userId => _auth.currentUser?.uid;
 
+  // Converts a display-name like "Self Motivation" → "self_motivation" (Firestore doc ID)
+  static String _categoryDocId(String name) =>
+      name.toLowerCase().trim().replaceAll(' ', '_');
+
   Future<List<VideoModel>> getVideos({String? category}) async {
     try {
-      Query query = _firestore
-          .collection('resources')
-          .where('isActive', isEqualTo: true);
-
-      if (category != null && category != 'All') {
-        query = query.where('category', isEqualTo: category);
+      final QuerySnapshot<Map<String, dynamic>> snapshot;
+      if (category == null || category == 'All') {
+        // collectionGroup WITHOUT a where-clause avoids needing a
+        // COLLECTION_GROUP_ASC index; we filter isActive in Dart instead.
+        snapshot = await _firestore.collectionGroup('videos').get();
+      } else {
+        snapshot = await _firestore
+            .collection('resources')
+            .doc(_categoryDocId(category))
+            .collection('videos')
+            .get();
       }
 
-      final snapshot = await query.get();
-
       final videos = snapshot.docs
-          .map((doc) => VideoModel.fromMap(doc.data() as Map<String, dynamic>))
+          .map((doc) => VideoModel.fromMap(doc.data()))
+          .where((v) => v.isActive)
           .toList();
 
-      videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      videos.sort((a, b) {
+        final byOrder = a.order.compareTo(b.order);
+        if (byOrder != 0) return byOrder;
+        return b.createdAt.compareTo(a.createdAt);
+      });
 
       return videos;
     } catch (e) {
-      print('Error fetching videos: $e');
+      debugPrint('Error fetching videos: $e');
       return [];
     }
   }
@@ -42,10 +59,8 @@ class VideoService {
 
     try {
       final docRef = _firestore
-          .collection('users')
-          .doc(_userId)
           .collection('video_analytics')
-          .doc(videoId);
+          .doc('${_userId}_$videoId');
 
       final doc = await docRef.get();
 
@@ -56,6 +71,7 @@ class VideoService {
         });
       } else {
         await docRef.set({
+          'userId': _userId,
           'videoId': videoId,
           'watchCount': 1,
           'completionCount': 0,
@@ -64,9 +80,47 @@ class VideoService {
         });
       }
 
-      print('✅ Video started tracked: $videoId');
+      await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('recently_viewed')
+          .doc(videoId)
+          .set({
+            'videoId': videoId,
+            'viewedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (e) {
-      print('Error tracking video start: $e');
+      debugPrint('Error tracking video start: $e');
+    }
+  }
+
+  Future<void> trackVideoProgress({
+    required String videoId,
+    required int watchedSeconds,
+    required int totalDurationSeconds,
+  }) async {
+    if (_userId == null || totalDurationSeconds <= 0) return;
+
+    final clampedWatched = watchedSeconds.clamp(0, totalDurationSeconds);
+    final progress = clampedWatched / totalDurationSeconds;
+
+    try {
+      await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('video_progress')
+          .doc(videoId)
+          .set({
+            'userId': _userId,
+            'videoId': videoId,
+            'watchedSeconds': clampedWatched,
+            'durationSeconds': totalDurationSeconds,
+            'progress': progress,
+            'isCompleted': progress >= 0.8,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Error tracking progress: $e');
     }
   }
 
@@ -75,10 +129,8 @@ class VideoService {
 
     try {
       final docRef = _firestore
-          .collection('users')
-          .doc(_userId)
           .collection('video_analytics')
-          .doc(videoId);
+          .doc('${_userId}_$videoId');
 
       await docRef.update({
         'completionCount': FieldValue.increment(1),
@@ -89,16 +141,26 @@ class VideoService {
       await _firestore
           .collection('users')
           .doc(_userId)
-          .collection('completed_videos')
+          .collection('video_progress')
+          .doc(videoId)
+          .set({
+            'userId': _userId,
+            'videoId': videoId,
+            'isCompleted': true,
+            'completedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+
+      await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('recently_viewed')
           .doc(videoId)
           .set({
             'videoId': videoId,
-            'completedAt': FieldValue.serverTimestamp(),
-          });
-
-      print('✅ Video completed tracked: $videoId (${watchTimeSeconds}s)');
+            'viewedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (e) {
-      print('Error tracking completion: $e');
+      debugPrint('Error tracking completion: $e');
     }
   }
 
@@ -107,9 +169,8 @@ class VideoService {
 
     try {
       final analyticsSnapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
           .collection('video_analytics')
+          .where('userId', isEqualTo: _userId)
           .get();
 
       int totalWatched = 0;
@@ -133,7 +194,7 @@ class VideoService {
             : 0,
       };
     } catch (e) {
-      print('Error getting watch stats: $e');
+      debugPrint('Error getting watch stats: $e');
       return {};
     }
   }
@@ -143,15 +204,94 @@ class VideoService {
 
     try {
       final snapshot = await _firestore
+          .collection('video_analytics')
+          .where('userId', isEqualTo: _userId)
+          .get();
+
+      return snapshot.docs.map((doc) {
+        // doc id is '{userId}_{videoId}'; strip the prefix
+        final raw = doc.id;
+        final prefix = '${_userId}_';
+        return raw.startsWith(prefix) ? raw.substring(prefix.length) : raw;
+      }).toList();
+    } catch (e) {
+      debugPrint('Error getting watched videos: $e');
+      return [];
+    }
+  }
+
+  Future<List<String>> getCompletedVideoIds() async {
+    if (_userId == null) return [];
+
+    try {
+      final snapshot = await _firestore
           .collection('users')
           .doc(_userId)
-          .collection('video_analytics')
+          .collection('video_progress')
+          .where('isCompleted', isEqualTo: true)
           .get();
 
       return snapshot.docs.map((doc) => doc.id).toList();
     } catch (e) {
-      print('Error getting watched videos: $e');
+      debugPrint('Error getting completed videos: $e');
       return [];
+    }
+  }
+
+  Future<void> refreshMissingVideoMetadata() async {
+    try {
+      final videos = await _firestore.collectionGroup('videos').get();
+      for (final doc in videos.docs) {
+        final data = doc.data();
+        final url = (data['youtubeUrl'] as String?) ?? '';
+        if (url.isEmpty) continue;
+
+        final videoId = VideoModel.extractVideoIdFromUrl(url);
+        if (videoId == null || videoId.isEmpty) continue;
+
+        final currentThumb = (data['thumbnailUrl'] as String?) ?? '';
+        final currentDuration = (data['durationSeconds'] as num?)?.toInt() ?? 0;
+
+        final updated = <String, dynamic>{};
+        if (currentThumb.isEmpty) {
+          updated['thumbnailUrl'] =
+              'https://img.youtube.com/vi/$videoId/hqdefault.jpg';
+        }
+        if (currentDuration <= 0) {
+          final fetchedDuration = await _fetchYoutubeDurationSeconds(videoId);
+          if (fetchedDuration > 0) {
+            updated['durationSeconds'] = fetchedDuration;
+          }
+        }
+
+        if (updated.isNotEmpty) {
+          await doc.reference.update(updated);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error refreshing video metadata: $e');
+    }
+  }
+
+  Future<int> _fetchYoutubeDurationSeconds(String videoId) async {
+    final cached = _durationCache[videoId];
+    if (cached != null) return cached;
+
+    try {
+      final uri = Uri.parse(
+        'https://noembed.com/embed?url=https://www.youtube.com/watch?v=$videoId',
+      );
+      final response = await http.get(uri);
+      if (response.statusCode != 200 || response.body.isEmpty) return 0;
+
+      final parsed = jsonDecode(response.body) as Map<String, dynamic>;
+      final duration = (parsed['duration'] as num?)?.toInt() ?? 0;
+      if (duration > 0) {
+        _durationCache[videoId] = duration;
+      }
+      return duration;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -162,14 +302,30 @@ class VideoService {
       final doc = await _firestore
           .collection('users')
           .doc(_userId)
-          .collection('completed_videos')
+          .collection('video_progress')
           .doc(videoId)
           .get();
 
-      return doc.exists;
+      if (!doc.exists) return false;
+      final data = doc.data() ?? <String, dynamic>{};
+      return data['isCompleted'] == true;
     } catch (e) {
       return false;
     }
+  }
+
+  static int resolveSessionOrder(VideoModel video) {
+    if (video.order > 0) return video.order;
+    return extractSessionNumber(video.title) ?? 9999;
+  }
+
+  static int? extractSessionNumber(String title) {
+    final m = RegExp(
+      r'(?:session|part|episode|ep)\s*[-:#]?\s*(\d+)',
+      caseSensitive: false,
+    ).firstMatch(title);
+    if (m == null) return null;
+    return int.tryParse(m.group(1) ?? '');
   }
 
   Future<List<VideoModel>> getSuggestedVideos() async {
@@ -184,164 +340,233 @@ class VideoService {
           .take(5)
           .toList();
     } catch (e) {
-      print('Error getting suggestions: $e');
+      debugPrint('Error getting suggestions: $e');
       return [];
     }
   }
 
-  Future<void> seedSampleVideos() async {
+  // ── FAVOURITES ──────────────────────────────────────────────────────────────
+
+  Future<void> toggleFavorite(String videoId) async {
+    if (_userId == null) return;
     try {
-      final sampleVideos = [
-        {
-          'id': 'video1',
-          'title': '5 Minute Meditation',
-          'description': 'Quick guided meditation for stress relief',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=ssss7V1_eyA',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/ssss7V1_eyA/hqdefault.jpg',
-          'category': 'Meditation',
-          'durationSeconds': 300,
-          'isActive': true,
+      final docRef = _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('favorite_videos')
+          .doc(videoId);
+      final doc = await docRef.get();
+      if (doc.exists) {
+        await docRef.delete();
+      } else {
+        await docRef.set({
+          'videoId': videoId,
           'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video2',
-          'title': '10 Minute Meditation for Anxiety',
-          'description': 'Calm your mind and reduce anxiety',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=O-6f5wQXSu8',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/O-6f5wQXSu8/hqdefault.jpg',
-          'category': 'Meditation',
-          'durationSeconds': 600,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video3',
-          'title': 'Sleep Meditation',
-          'description': 'Fall asleep fast with guided meditation',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=1ZYbU82GVz4',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/1ZYbU82GVz4/hqdefault.jpg',
-          'category': 'Sleep',
-          'durationSeconds': 1200,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video4',
-          'title': 'Stress Relief Guided Meditation',
-          'description': 'Release stress and tension from your body',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=92i5m3tV5XY',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/92i5m3tV5XY/hqdefault.jpg',
-          'category': 'Stress',
-          'durationSeconds': 600,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video5',
-          'title': 'Deep Breathing Exercise',
-          'description': '5 minute breathing exercise for relaxation',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=DbDoBzGY3vo',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/DbDoBzGY3vo/hqdefault.jpg',
-          'category': 'Breathing',
-          'durationSeconds': 300,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video6',
-          'title': 'Focus and Concentration',
-          'description': 'Improve focus with mindfulness meditation',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=6p_yaNFSYao',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/6p_yaNFSYao/hqdefault.jpg',
-          'category': 'Focus',
-          'durationSeconds': 600,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video7',
-          'title': 'Morning Meditation',
-          'description': 'Start your day with positive energy',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=ZToicYcHIOU',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/ZToicYcHIOU/hqdefault.jpg',
-          'category': 'Meditation',
-          'durationSeconds': 600,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-        {
-          'id': 'video8',
-          'title': 'Calming Sleep Music',
-          'description': 'Peaceful music for deep sleep',
-          'youtubeUrl': 'https://www.youtube.com/watch?v=lFcSrYw-ARY',
-          'thumbnailUrl':
-              'https://img.youtube.com/vi/lFcSrYw-ARY/hqdefault.jpg',
-          'category': 'Sleep',
-          'durationSeconds': 1800,
-          'isActive': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
+        });
+      }
+    } catch (e) {
+      debugPrint('Error toggling favourite: $e');
+    }
+  }
+
+  Future<bool> isFavorite(String videoId) async {
+    if (_userId == null) return false;
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('favorite_videos')
+          .doc(videoId)
+          .get();
+      return doc.exists;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<List<VideoModel>> getFavoriteVideos() async {
+    if (_userId == null) return [];
+    try {
+      final favSnapshot = await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('favorite_videos')
+          .get();
+
+      final ids = favSnapshot.docs.map((d) => d.id).toList();
+
+      if (ids.isEmpty) return [];
+
+      final allVideos = await getVideos();
+      return allVideos.where((v) => ids.contains(v.id)).toList();
+    } catch (e) {
+      debugPrint('Error getting favourites: $e');
+      return [];
+    }
+  }
+
+  // ── RECENTLY WATCHED ────────────────────────────────────────────────────────
+
+  Future<List<VideoModel>> getRecentlyWatchedVideos({int limit = 10}) async {
+    if (_userId == null) return [];
+    try {
+      final cutoff = DateTime.now().subtract(const Duration(days: 7));
+      final snapshot = await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('recently_viewed')
+          .where('viewedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(cutoff))
+          .orderBy('viewedAt', descending: true)
+          .limit(limit)
+          .get();
+
+      final ids = snapshot.docs
+          .map((d) => (d.data()['videoId'] as String?) ?? d.id)
+          .toList();
+
+      if (ids.isEmpty) return [];
+
+      final allVideos = await getVideos();
+      return allVideos.where((v) => ids.contains(v.id)).toList();
+    } catch (e) {
+      debugPrint('Error getting recently watched: $e');
+      return [];
+    }
+  }
+
+  // ── VIDEO COUNT PER CATEGORY ─────────────────────────────────────────────────
+
+  Future<Map<String, int>> getVideosCountByCategory() async {
+    try {
+      const categoryIds = [
+        'meditation',
+        'therapy',
+        'breathing',
+        'sleep',
+        'focus',
+        'self_motivation',
+        'stress',
+        'wellness',
+        'music',
       ];
 
-      final batch = _firestore.batch();
-
-      for (var video in sampleVideos) {
-        final docRef = _firestore
+      final Map<String, int> counts = {};
+      for (final id in categoryIds) {
+        final snap = await _firestore
             .collection('resources')
-            .doc(video['id'] as String);
-        batch.set(docRef, video);
+            .doc(id)
+            .collection('videos')
+            .where('isActive', isEqualTo: true)
+            .get();
+        counts[id] = snap.docs.length;
       }
-
-      await batch.commit();
-      print('✅ Successfully seeded ${sampleVideos.length} videos!');
+      return counts;
     } catch (e) {
-      print('❌ Error seeding videos: $e');
-      rethrow;
+      debugPrint('Error getting category counts: $e');
+      return {};
     }
   }
 
   Future<bool> hasVideos() async {
     try {
-      final snapshot = await _firestore.collection('resources').limit(1).get();
-      return snapshot.docs.isNotEmpty;
+      final snap = await _firestore.collectionGroup('videos').limit(1).get();
+      return snap.docs.isNotEmpty;
     } catch (e) {
-      print('Error checking videos: $e');
       return false;
     }
   }
 
-  Future<void> clearAllVideos() async {
-    try {
-      final snapshot = await _firestore.collection('resources').get();
-      final batch = _firestore.batch();
+  /// Seeds the Firestore structure:
+  ///   resources/{categoryId}           ← category document
+  ///   resources/meditation/videos/med_v1..med_v4  ← 4 meditation videos
+  ///   All other categories get an empty 'videos' subcollection
+  ///   (Firestore doesn't store empty subcollections — you just won't need
+  ///    to seed placeholder docs.  Add real videos later via Firebase Console.)
+  Future<void> seedSampleVideos() async {
+    final batch = _firestore.batch();
 
-      for (var doc in snapshot.docs) {
-        batch.delete(doc.reference);
-      }
+    // ── 1. Create 9 category documents under resources/ ──────────────────
+    const categoryDefs = [
+      {'id': 'meditation', 'name': 'Meditation'},
+      {'id': 'therapy', 'name': 'Therapy'},
+      {'id': 'breathing', 'name': 'Breathing'},
+      {'id': 'sleep', 'name': 'Sleep'},
+      {'id': 'focus', 'name': 'Focus'},
+      {'id': 'self_motivation', 'name': 'Self Motivation'},
+      {'id': 'stress', 'name': 'Stress'},
+      {'id': 'wellness', 'name': 'Wellness'},
+      {'id': 'music', 'name': 'Music'},
+    ];
 
-      await batch.commit();
-      print('✅ Successfully cleared all videos!');
-    } catch (e) {
-      print('❌ Error clearing videos: $e');
-      rethrow;
+    for (final cat in categoryDefs) {
+      batch.set(_firestore.collection('resources').doc(cat['id']), {
+        'name': cat['name'],
+        'isActive': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     }
-  }
 
-  Future<void> refreshVideos() async {
-    try {
-      await clearAllVideos();
-      await seedSampleVideos();
-      print('✅ Videos refreshed successfully!');
-    } catch (e) {
-      print('❌ Error refreshing videos: $e');
-      rethrow;
+    // ── 2. Seed 4 Meditation videos under resources/meditation/videos/ ────
+    const meditationVideos = [
+      {
+        'id': 'med_v1',
+        'title': 'Guided Meditation for Inner Peace',
+        'description':
+            'A calming guided meditation to centre your mind and relieve daily stress.',
+        'youtubeUrl': 'https://youtu.be/BUPFzR6NTic',
+        'thumbnailUrl': 'https://img.youtube.com/vi/BUPFzR6NTic/hqdefault.jpg',
+        'category': 'Meditation',
+        'durationSeconds': 600,
+        'isActive': true,
+        'order': 1,
+      },
+      {
+        'id': 'med_v2',
+        'title': 'Morning Mindfulness Meditation',
+        'description':
+            'Start your day with clarity and calm using this morning mindfulness session.',
+        'youtubeUrl': 'https://youtu.be/f2hnlarCszs',
+        'thumbnailUrl': 'https://img.youtube.com/vi/f2hnlarCszs/hqdefault.jpg',
+        'category': 'Meditation',
+        'durationSeconds': 600,
+        'isActive': true,
+        'order': 2,
+      },
+      {
+        'id': 'med_v3',
+        'title': 'Deep Relaxation Meditation',
+        'description':
+            'A deep relaxation meditation to help you unwind and restore inner balance.',
+        'youtubeUrl': 'https://youtu.be/ojTKSM7en9I',
+        'thumbnailUrl': 'https://img.youtube.com/vi/ojTKSM7en9I/hqdefault.jpg',
+        'category': 'Meditation',
+        'durationSeconds': 480,
+        'isActive': true,
+        'order': 3,
+      },
+      {
+        'id': 'med_v4',
+        'title': 'Sleep Meditation for Rest',
+        'description':
+            'A gentle sleep meditation to help you unwind and drift into restful sleep.',
+        'youtubeUrl': 'https://youtu.be/zNudft2Ioxw',
+        'thumbnailUrl': 'https://img.youtube.com/vi/zNudft2Ioxw/hqdefault.jpg',
+        'category': 'Meditation',
+        'durationSeconds': 900,
+        'isActive': true,
+        'order': 4,
+      },
+    ];
+
+    for (final v in meditationVideos) {
+      final docRef = _firestore
+          .collection('resources')
+          .doc('meditation')
+          .collection('videos')
+          .doc(v['id'] as String);
+      batch.set(docRef, {...v, 'createdAt': FieldValue.serverTimestamp()});
     }
+
+    await batch.commit();
   }
 }

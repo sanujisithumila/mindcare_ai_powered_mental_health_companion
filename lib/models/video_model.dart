@@ -11,6 +11,9 @@ class VideoModel {
   final DateTime createdAt;
   final bool isActive;
 
+  /// Position within the category playlist (1-based). Controls unlock ordering.
+  final int order;
+
   VideoModel({
     required this.id,
     required this.title,
@@ -21,22 +24,37 @@ class VideoModel {
     required this.durationSeconds,
     required this.createdAt,
     this.isActive = true,
+    this.order = 1,
   });
 
   String get videoId {
     try {
-      final id = _extractVideoId(youtubeUrl);
-      if (id == null || id.isEmpty) {
-        print('Failed to extract video ID from: $youtubeUrl');
-      }
-      return id ?? '';
-    } catch (e) {
-      print('Error extracting video ID: $e');
+      return extractVideoIdFromUrl(youtubeUrl) ?? '';
+    } catch (_) {
       return '';
     }
   }
 
-  static String? _extractVideoId(String url) {
+  String get resolvedThumbnailUrl {
+    if (thumbnailUrl.isNotEmpty) return thumbnailUrl;
+    final id = videoId;
+    if (id.isEmpty) return '';
+    return 'https://img.youtube.com/vi/$id/hqdefault.jpg';
+  }
+
+  String get formattedDuration {
+    final total = durationSeconds;
+    if (total <= 0) return '0:00';
+    final hours = total ~/ 3600;
+    final mins = (total % 3600) ~/ 60;
+    final secs = total % 60;
+    if (hours > 0) {
+      return '${hours.toString()}:${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    }
+    return '${mins.toString()}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  static String? extractVideoIdFromUrl(String url) {
     if (url.isEmpty) return null;
 
     if (RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(url)) {
@@ -61,14 +79,30 @@ class VideoModel {
       }
     }
 
-    print('Could not extract video ID from URL: $url');
     return null;
   }
 
-  factory VideoModel.fromMap(Map<String, dynamic> map) {
-    print('🔍 VideoModel.fromMap called with: $map');
+  VideoModel copyWith({
+    String? thumbnailUrl,
+    int? durationSeconds,
+    DateTime? createdAt,
+  }) {
+    return VideoModel(
+      id: id,
+      title: title,
+      description: description,
+      youtubeUrl: youtubeUrl,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      category: category,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      createdAt: createdAt ?? this.createdAt,
+      isActive: isActive,
+      order: order,
+    );
+  }
 
-    final model = VideoModel(
+  factory VideoModel.fromMap(Map<String, dynamic> map) {
+    return VideoModel(
       id: map['id'] ?? '',
       title: map['title'] ?? 'Untitled',
       description: map['description'] ?? '',
@@ -78,10 +112,8 @@ class VideoModel {
       durationSeconds: map['durationSeconds'] ?? 0,
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       isActive: map['isActive'] ?? true,
+      order: map['order'] ?? 1,
     );
-
-    print('✅ Created VideoModel: ${model.title}');
-    return model;
   }
 
   Map<String, dynamic> toMap() {
@@ -95,6 +127,7 @@ class VideoModel {
       'durationSeconds': durationSeconds,
       'createdAt': Timestamp.fromDate(createdAt),
       'isActive': isActive,
+      'order': order,
     };
   }
 }

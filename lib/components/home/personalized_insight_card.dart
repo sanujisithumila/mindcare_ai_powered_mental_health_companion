@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PersonalizedInsightCard extends StatefulWidget {
@@ -15,124 +17,185 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
   bool _isLoading = true;
   String _insightMessage = '';
   IconData _insightIcon = Icons.lightbulb_outline;
+  Color _accentColor = const Color(0xFF4A90E2);
+  Color _bgColor = const Color(0xFFEEF4FF);
+  Color _borderColor = const Color(0xFFBDD5F5);
 
   @override
   void initState() {
     super.initState();
     _loadUserDataAndGenerateInsight();
   }
-
   Future<void> _loadUserDataAndGenerateInsight() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       setState(() => _isLoading = false);
       return;
     }
-
     try {
       final userDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .get();
-
       if (userDoc.exists) {
         final data = userDoc.data();
         final fullName = data?['fullName'] ?? 'there';
         final firstName = fullName.split(' ').first;
         setState(() => _userName = firstName);
       }
-
       await _generateInsight(user.uid);
     } catch (e) {
-      print('Error loading user data: $e');
+      debugPrint('Error loading user data: $e');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
   }
-
   Future<void> _generateInsight(String userId) async {
+
+    // Priority 1: use questionnaire emotional state if available
     try {
-      final moodLogs = await FirebaseFirestore.instance
-          .collection('users')
+      final esDoc = await FirebaseFirestore.instance
+          .collection('emotional_states')
           .doc(userId)
-          .collection('daily_logs')
+          .get();
+      if (esDoc.exists) {
+        final d = esDoc.data()!;
+        final stressLevel = (d['stressLevel'] as String?) ?? '';
+        final anxietyLevel = (d['anxietyLevel'] as String?) ?? '';
+        final lonelinessLevel = (d['lonelinessLevel'] as String?) ?? '';
+
+        // Determine worst dimension for messaging
+        bool isHigh =
+            stressLevel == 'High' ||
+            anxietyLevel == 'High' ||
+            lonelinessLevel == 'High';
+        bool isMedium =
+            !isHigh &&
+            (stressLevel == 'Medium' ||
+                anxietyLevel == 'Medium' ||
+                lonelinessLevel == 'Medium');
+        if (isHigh) {
+          String dim = stressLevel == 'High'
+              ? 'stress'
+              : anxietyLevel == 'High'
+              ? 'anxiety'
+              : 'loneliness';
+          _setInsight(
+            message: dim == 'loneliness'
+                ? "It seems you might be feeling lonely, $_userName. Reaching out — even a small message to a friend — can make a real difference. 💙"
+                : "It seems you might be under $dim, $_userName. Consider trying a breathing exercise or talking to someone you trust. 💙",
+            icon: dim == 'loneliness'
+                ? Icons.favorite_rounded
+                : Icons.air_rounded,
+            accent: const Color(0xFFE57373),
+            bg: const Color(0xFFFFF0F0),
+            border: const Color(0xFFFFCDD2),
+          );
+        } else if (isMedium) {
+          _setInsight(
+            message:
+                "Take a moment for yourself today, $_userName. A short break, a walk, or a few deep breaths can help you reset. 🌿",
+            icon: Icons.spa_outlined,
+            accent: const Color(0xFFF4A261),
+            bg: const Color(0xFFFFF8F0),
+            border: const Color(0xFFFFDDB3),
+          );
+        } else {
+          _setInsight(
+            message:
+                "You're doing well, $_userName! Keep maintaining your healthy habits — your consistency is paying off. 🌟",
+            icon: Icons.emoji_emotions_outlined,
+            accent: const Color(0xFF26A69A),
+            bg: const Color(0xFFEFF7F6),
+            border: const Color(0xFFB2DFDB),
+          );
+        }
+        return;
+      }
+    } catch (e) {
+      debugPrint('Error reading emotional state: $e');
+    }
+
+    // Priority 2: fall back to mood trend
+    try {
+      final moodSnap = await FirebaseFirestore.instance
+          .collection('moods')
+          .doc(userId)
+          .collection('dates')
           .orderBy('timestamp', descending: true)
           .limit(7)
           .get();
-
-      if (moodLogs.docs.isEmpty) {
+      if (moodSnap.docs.isEmpty) {
         _setInsight(
-          message: "Start tracking your mood to get personalized insights!",
+          message:
+              "Start tracking your mood daily, $_userName, to unlock personalised wellbeing insights! 😊",
           icon: Icons.tips_and_updates_outlined,
+          accent: const Color(0xFF4A90E2),
+          bg: const Color(0xFFEEF4FF),
+          border: const Color(0xFFBDD5F5),
         );
         return;
       }
-
-      final moodValues = moodLogs.docs.map((doc) {
-        final data = doc.data();
-        return data['mood'] as int? ?? 3;
-      }).toList();
-
-      final avgMood = moodValues.reduce((a, b) => a + b) / moodValues.length;
-      final recentMood = moodValues.first;
-
-      if (avgMood >= 4.0) {
+      final ratings = moodSnap.docs
+          .map((d) => (d.data()['rating'] as num?)?.toInt() ?? 3)
+          .toList();
+      final avg = ratings.reduce((a, b) => a + b) / ratings.length;
+      if (avg >= 4.0) {
         _setInsight(
           message:
-              "You're doing great, $_userName! Your positive streak is inspiring",
-          icon: Icons.emoji_emotions,
+              "You're on a great streak, $_userName! Your positive energy is something to be proud of. 🔥",
+          icon: Icons.local_fire_department_rounded,
+          accent: const Color(0xFF26A69A),
+          bg: const Color(0xFFEFF7F6),
+          border: const Color(0xFFB2DFDB),
         );
-      } else if (avgMood >= 3.0) {
-        if (recentMood > avgMood) {
-          _setInsight(
-            message:
-                "Things are looking up, $_userName! Keep the momentum going",
-            icon: Icons.trending_up,
-          );
-        } else {
-          _setInsight(
-            message: "Take a moment to breathe, $_userName. Small steps matter",
-            icon: Icons.spa_outlined,
-          );
-        }
-      } else {
-        if (recentMood > avgMood) {
-          _setInsight(
-            message: "Progress, $_userName! You're stronger than you think",
-            icon: Icons.favorite_border,
-          );
-        } else {
-          _setInsight(
-            message: "It's okay to not be okay, $_userName. We're here for you",
-            icon: Icons.favorite,
-          );
-        }
-      }
-
-      final hasStreak = moodLogs.docs.length >= 3;
-      if (hasStreak && avgMood >= 3.5) {
+      } else if (avg >= 3.0) {
         _setInsight(
           message:
-              "Amazing, $_userName! ${moodLogs.docs.length} days tracked! 🔥",
-          icon: Icons.local_fire_department,
+              "Things are looking stable, $_userName. Small moments of joy add up — keep noticing them. 🌿",
+          icon: Icons.trending_up_rounded,
+          accent: const Color(0xFF4A90E2),
+          bg: const Color(0xFFEEF4FF),
+          border: const Color(0xFFBDD5F5),
+        );
+      } else {
+        _setInsight(
+          message:
+              "It's okay to not be okay, $_userName. We're here for you — try a breathing exercise or write in your journal. 💙",
+          icon: Icons.favorite_outline_rounded,
+          accent: const Color(0xFFE57373),
+          bg: const Color(0xFFFFF0F0),
+          border: const Color(0xFFFFCDD2),
         );
       }
     } catch (e) {
-      print('Error generating insight: $e');
+      debugPrint('Error generating mood insight: $e');
       _setInsight(
-        message: "Keep up the great work, $_userName! You're doing amazing!",
+        message:
+            "Keep up the great work, $_userName! You're doing amazing! 🌟",
         icon: Icons.star_outline,
+        accent: const Color(0xFF4A90E2),
+        bg: const Color(0xFFEEF4FF),
+        border: const Color(0xFFBDD5F5),
       );
     }
   }
-
-  void _setInsight({required String message, required IconData icon}) {
+  void _setInsight({
+    required String message,
+    required IconData icon,
+    required Color accent,
+    required Color bg,
+    required Color border,
+  }) {
     if (mounted) {
       setState(() {
         _insightMessage = message;
         _insightIcon = icon;
+        _accentColor = accent;
+        _bgColor = bg;
+        _borderColor = border;
       });
     }
   }
@@ -142,16 +205,15 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
     if (_isLoading) {
       return _buildLoadingCard();
     }
-
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F9FA), // Light teal/gray background
+        color: _bgColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE0F2F1), width: 1),
+        border: Border.all(color: _borderColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: _accentColor.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -166,7 +228,7 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00897B),
+                  color: _accentColor,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(_insightIcon, color: Colors.white, size: 24),
@@ -176,10 +238,10 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'PERSONALIZED INSIGHT',
                       style: TextStyle(
-                        color: Color(0xFF00897B),
+                        color: _accentColor,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.5,
@@ -199,37 +261,10 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Explore more insights coming soon!'),
-                  backgroundColor: Color(0xFF00897B),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00897B),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              elevation: 0,
-            ),
-            icon: const Icon(Icons.visibility_outlined, size: 18),
-            label: const Text(
-              'View Insight',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
         ],
       ),
     );
   }
-
   Widget _buildLoadingCard() {
     return Container(
       decoration: BoxDecoration(
@@ -238,7 +273,7 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
         border: Border.all(color: const Color(0xFFE0F2F1), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -250,7 +285,7 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF00897B),
+              color: const Color(0xFF26A69A),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const SizedBox(
@@ -270,7 +305,7 @@ class _PersonalizedInsightCardState extends State<PersonalizedInsightCard> {
                 Text(
                   'PERSONALIZED INSIGHT',
                   style: TextStyle(
-                    color: Color(0xFF00897B),
+                    color: Color(0xFF26A69A),
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,

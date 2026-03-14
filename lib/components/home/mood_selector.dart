@@ -1,13 +1,11 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/providers/mood_provider.dart';
-import 'weekly_trend_graph.dart';
+import '../tracking/weekly_trend_graph.dart';
 
 class MoodSelector extends StatefulWidget {
-  final VoidCallback? onNavigateToCheckIn;
-
-  const MoodSelector({super.key, this.onNavigateToCheckIn});
+  const MoodSelector({super.key});
 
   @override
   State<MoodSelector> createState() => _MoodSelectorState();
@@ -95,11 +93,15 @@ class _MoodSelectorState extends State<MoodSelector> {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: const Color(0xFFF0FDFC),
             borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: const Color(0xFF00BFA5).withValues(alpha: 0.30),
+              width: 1.5,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: const Color(0xFF00BFA5).withValues(alpha: 0.08),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -292,17 +294,12 @@ class _MoodSelectorState extends State<MoodSelector> {
   Widget _buildNextCheckInBanner() {
     final localizations = AppLocalizations.of(context)!;
     return GestureDetector(
-      onTap: widget.onNavigateToCheckIn,
+      onTap: () => Navigator.pushNamed(context, '/write_journal'),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [
-              Color(0xFF00BFA5),
-              Color(0xFF4DD0E1),
-              Color(0xFFFFA726),
-              Color(0xFFFFB74D),
-            ],
+            colors: [Color(0xFF4A90E2), Color(0xFF26A69A)],
           ),
           borderRadius: BorderRadius.circular(16),
         ),
@@ -315,8 +312,8 @@ class _MoodSelectorState extends State<MoodSelector> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.assignment_outlined,
-                color: Color(0xFF00BFA5),
+                Icons.menu_book_rounded,
+                color: Color(0xFF26A69A),
                 size: 24,
               ),
             ),
@@ -326,7 +323,7 @@ class _MoodSelectorState extends State<MoodSelector> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${localizations.nextCheckIn}',
+                    localizations.nextCheckIn,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -337,7 +334,7 @@ class _MoodSelectorState extends State<MoodSelector> {
                   Text(
                     localizations.completeToChatMindCare,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.95),
+                      color: Colors.white.withValues(alpha: 0.95),
                       fontSize: 13,
                     ),
                   ),
@@ -346,7 +343,7 @@ class _MoodSelectorState extends State<MoodSelector> {
             ),
             Icon(
               Icons.arrow_forward,
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               size: 22,
             ),
           ],

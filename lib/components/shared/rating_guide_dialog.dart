@@ -40,43 +40,6 @@ class RatingGuideDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
-                _buildSectionHeader(localizations.moodRatingScale),
-                const SizedBox(height: 12),
-                _buildMoodRatingItem(
-                  '1',
-                  '😢',
-                  localizations.veryLow,
-                  localizations.veryLowDesc,
-                ),
-                _buildMoodRatingItem(
-                  '2',
-                  '😞',
-                  localizations.low,
-                  localizations.lowDesc,
-                ),
-                _buildMoodRatingItem(
-                  '3',
-                  '😐',
-                  localizations.neutral,
-                  localizations.neutralDesc,
-                ),
-                _buildMoodRatingItem(
-                  '4',
-                  '🙂',
-                  localizations.good,
-                  localizations.goodDesc,
-                ),
-                _buildMoodRatingItem(
-                  '5',
-                  '😄',
-                  localizations.excellent,
-                  localizations.excellentDesc,
-                ),
-
-                const SizedBox(height: 24),
-                const Divider(thickness: 1),
-                const SizedBox(height: 16),
-
                 _buildSectionHeader(localizations.dailyCheckInScale),
                 const SizedBox(height: 12),
 
@@ -192,6 +155,7 @@ class RatingGuideDialog extends StatelessWidget {
     );
   }
 
+  // ignore: unused_element
   Widget _buildMoodRatingItem(
     String number,
     String emoji,

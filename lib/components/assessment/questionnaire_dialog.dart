@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/questionnaire_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/shared/rating_guide_dialog.dart';
 
 class QuestionnaireDialog extends StatefulWidget {
   final VoidCallback onComplete;
@@ -229,6 +230,29 @@ class _QuestionnaireDialogState extends State<QuestionnaireDialog> {
                 onPressed: widget.onClose ?? widget.onComplete,
               ),
             ],
+          ),
+          const Divider(height: 1),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => showDialog(
+                context: context,
+                builder: (_) => const RatingGuideDialog(),
+              ),
+              icon: const Icon(Icons.help_outline, size: 15),
+              label: Text(
+                localizations.ratingGuide,
+                style: const TextStyle(fontSize: 12),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF00BFA5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           _buildCategoryTabs(categories),

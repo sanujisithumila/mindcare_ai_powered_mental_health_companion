@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/journal_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/emotion_analysis_service.dart';
 
 class WriteJournalScreen extends StatefulWidget {
   const WriteJournalScreen({super.key});
@@ -9,56 +13,92 @@ class WriteJournalScreen extends StatefulWidget {
   State<WriteJournalScreen> createState() => _WriteJournalScreenState();
 }
 
-class _WriteJournalScreenState extends State<WriteJournalScreen> {
+class _WriteJournalScreenState extends State<WriteJournalScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _contentController = TextEditingController();
   int _currentStreak = 0;
   bool _isSaving = false;
   String _dailyPrompt = '';
 
+  // FR-12: Real-time emotion analysis
+  EmotionProfile? _liveEmotion;
+  Timer? _debounceTimer;
+  bool _showEmotionBadge = false;
+
+  late AnimationController _badgeAnimController;
+  late Animation<double> _badgeFadeAnim;
+
   final List<String> _prompts = [
-    'What challenge did you face and how did you handle it?',
-    'What are you grateful for today?',
+    "What's been weighing on your mind lately?",
     'What made you smile today?',
-    'What did you learn about yourself today?',
-    'What would you like to let go of?',
-    'What are you looking forward to tomorrow?',
-    'How did you take care of yourself today?',
-    'What emotions did you experience today?',
-    'What was the highlight of your day?',
-    'What would you tell your younger self today?',
+    'Describe something that challenged you today.',
+    'What are you grateful for right now?',
+    'What emotions did you feel most strongly today?',
+    'How has your body been feeling? Where do you notice tension or ease?',
+    "Write a short, gentle letter to yourself about something you're struggling with.",
+    "What is one thing you accomplished recently that deserves more credit?",
+    'Describe a moment today when you felt at peace. What was happening?',
+    "If a close friend were going through exactly what you're facing, what would you tell them?",
   ];
 
   @override
   void initState() {
     super.initState();
+    _badgeAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _badgeFadeAnim = CurvedAnimation(
+      parent: _badgeAnimController,
+      curve: Curves.easeOut,
+    );
     _loadStreakAndPrompt();
-    _contentController.addListener(() {
-      setState(() {}); // Rebuild to update character count
+    _contentController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    setState(() {});
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 600), () {
+      final text = _contentController.text;
+      if (text.trim().length >= 20) {
+        final profile = EmotionAnalysisService.analyze(text);
+        setState(() {
+          _liveEmotion = profile;
+          _showEmotionBadge = true;
+        });
+        _badgeAnimController.forward(from: 0);
+      } else {
+        setState(() {
+          _showEmotionBadge = false;
+          _liveEmotion = null;
+        });
+        _badgeAnimController.reverse();
+      }
     });
   }
 
   Future<void> _loadStreakAndPrompt() async {
     if (FirebaseAuth.instance.currentUser == null) return;
-
     try {
       final service = JournalService();
       final stats = await service.getJournalStats();
-
       setState(() {
         _currentStreak = stats['streak'] ?? 0;
-        final dayOfYear = DateTime.now()
-            .difference(DateTime(DateTime.now().year, 1, 1))
-            .inDays;
-        _dailyPrompt = _prompts[dayOfYear % _prompts.length];
+        // Random prompt each visit so users always see something different
+        _dailyPrompt = _prompts[Random().nextInt(_prompts.length)];
       });
-    } catch (e) {
-      print('Error loading streak: $e');
-    }
+    } catch (_) {}
+  }
+
+  void _openJournalList() {
+    Navigator.pushNamed(context, '/journal_list').then((_) {
+      _loadStreakAndPrompt();
+    });
   }
 
   Future<void> _saveEntry() async {
     final content = _contentController.text.trim();
-
     if (content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -73,62 +113,79 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
 
     try {
       final service = JournalService();
-
+      // FR-12 & FR-13: emotion analysis + Firestore storage inside createJournalEntry
+      // Title encodes the prompt so AI context knows what question was answered
       await service.createJournalEntry(
-        title: 'Journal Entry - ${_formatDate(DateTime.now())}',
+        title: 'Journal Entry - $_dailyPrompt',
         content: content,
-        mood: 3, // Default neutral mood
-        tags: [], // Can add tag selection later
+        mood: 3,
       );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Journal entry saved!'),
-            backgroundColor: Color(0xFF00BFA5),
-            duration: Duration(seconds: 2),
-          ),
-        );
+      final finalEmotion = EmotionAnalysisService.analyze(content);
 
-        Navigator.pop(context);
+      if (mounted) {
+        setState(() => _isSaving = false);
+        _showInsightSheet(finalEmotion);
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save entry: $e'),
+            content: Text('Failed to save: $e'),
             backgroundColor: Colors.red,
           ),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
     }
   }
 
-  String _formatDate(DateTime date) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  void _showInsightSheet(EmotionProfile ep) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _InsightSheet(
+        profile: ep,
+        accentColor: _emotionColor(ep.dominantEmotion),
+        onContinue: () {
+          Navigator.pop(context);
+          Navigator.pop(context);
+        },
+        onChatWithAI: () {
+          Navigator.pop(context);
+          Navigator.pop(context);
+          Navigator.pushNamed(context, '/chatbot');
+        },
+      ),
+    );
+  }
+
+  Color _emotionColor(String e) {
+    switch (e) {
+      case 'joy':
+        return const Color(0xFFFFB74D);
+      case 'sadness':
+        return const Color(0xFF5C6BC0);
+      case 'anxiety':
+        return const Color(0xFFEF5350);
+      case 'anger':
+        return const Color(0xFFE53935);
+      case 'fear':
+        return const Color(0xFF7E57C2);
+      case 'calm':
+        return const Color(0xFF26A69A);
+      default:
+        return const Color(0xFF78909C);
+    }
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _contentController.removeListener(_onTextChanged);
     _contentController.dispose();
+    _badgeAnimController.dispose();
     super.dispose();
   }
 
@@ -141,11 +198,12 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // Header
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFB74D), // Orange/yellow top bar
-                borderRadius: const BorderRadius.only(
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFB74D),
+                borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(24),
                   bottomRight: Radius.circular(24),
                 ),
@@ -170,62 +228,115 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
                     ),
                     style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   ),
-
-                  if (_currentStreak > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.9),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.local_fire_department,
-                            color: Color(0xFFFF6F00),
-                            size: 18,
+                  Row(
+                    children: [
+                      if (_showEmotionBadge && _liveEmotion != null)
+                        FadeTransition(
+                          opacity: _badgeFadeAnim,
+                          child: _EmotionBadge(profile: _liveEmotion!),
+                        ),
+                      if (_showEmotionBadge && _liveEmotion != null)
+                        const SizedBox(width: 8),
+                      if (_currentStreak > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$_currentStreak day streak',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFFF6F00),
-                            ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        ],
-                      ),
-                    ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.local_fire_department,
+                                color: Color(0xFFFF6F00),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$_currentStreak day streak',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFFF6F00),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
 
+            // Body
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Write Your Entry',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1A1C1E),
-                      ),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Write Your Entry',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1A1C1E),
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _openJournalList,
+                          icon: const Icon(
+                            Icons.menu_book_outlined,
+                            size: 16,
+                            color: Color(0xFF0E365E),
+                          ),
+                          label: const Text(
+                            'Entries',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF0E365E),
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            side: const BorderSide(color: Color(0xFFD7E0EA)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+
+                    if (_showEmotionBadge && _liveEmotion != null)
+                      FadeTransition(
+                        opacity: _badgeFadeAnim,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _LiveEmotionSummary(profile: _liveEmotion!),
+                        ),
+                      ),
 
                     const SizedBox(height: 20),
 
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF9E6), // Light yellow
+                        color: const Color(0xFFFFF9E6),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: const Color(0xFFFFE0B2),
@@ -265,7 +376,10 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFF5F5F5),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey[300]!, width: 1),
+                        border: Border.all(
+                          color: Colors.grey.shade300,
+                          width: 1,
+                        ),
                       ),
                       child: TextField(
                         controller: _contentController,
@@ -286,18 +400,34 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
                         ),
                       ),
                     ),
+
+                    if (!_showEmotionBadge &&
+                        characterCount > 0 &&
+                        characterCount < 20)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          'Keep writing — emotion analysis activates after 20 characters ✨',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[500],
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
 
+            // Bottom bar
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: BoxDecoration(
                 color: Colors.white,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, -2),
                   ),
@@ -310,7 +440,6 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
                     '$characterCount characters',
                     style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                   ),
-
                   ElevatedButton.icon(
                     onPressed: _isSaving ? null : _saveEntry,
                     style: ElevatedButton.styleFrom(
@@ -335,7 +464,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
                           )
                         : const Icon(Icons.send, color: Colors.white, size: 18),
                     label: Text(
-                      _isSaving ? 'Saving...' : 'Save Entry',
+                      _isSaving ? 'Analyzing...' : 'Save Entry',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
@@ -349,6 +478,384 @@ class _WriteJournalScreenState extends State<WriteJournalScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Emotion Badge (header) ───────────────────────────────────────────────────
+class _EmotionBadge extends StatelessWidget {
+  final EmotionProfile profile;
+  const _EmotionBadge({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(profile.dominantEmoji, style: const TextStyle(fontSize: 16)),
+          const SizedBox(width: 4),
+          Text(
+            profile.dominantEmotion,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1A1C1E),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Live Emotion Summary (inline) ────────────────────────────────────────────
+class _LiveEmotionSummary extends StatelessWidget {
+  final EmotionProfile profile;
+  const _LiveEmotionSummary({required this.profile});
+
+  Color get _color {
+    switch (profile.dominantEmotion) {
+      case 'joy':
+        return const Color(0xFFFFB74D);
+      case 'sadness':
+        return const Color(0xFF5C6BC0);
+      case 'anxiety':
+        return const Color(0xFFEF5350);
+      case 'anger':
+        return const Color(0xFFE53935);
+      case 'fear':
+        return const Color(0xFF7E57C2);
+      case 'calm':
+        return const Color(0xFF26A69A);
+      default:
+        return const Color(0xFF78909C);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Text(profile.dominantEmoji, style: const TextStyle(fontSize: 28)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Feeling ${profile.dominantEmotion}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _color,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  profile.insight,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF555555),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Post-Save Insight Bottom Sheet ───────────────────────────────────────────
+class _InsightSheet extends StatelessWidget {
+  final EmotionProfile profile;
+  final Color accentColor;
+  final VoidCallback onContinue;
+  final VoidCallback onChatWithAI;
+
+  const _InsightSheet({
+    required this.profile,
+    required this.accentColor,
+    required this.onContinue,
+    required this.onChatWithAI,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey[300],
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(profile.dominantEmoji, style: const TextStyle(fontSize: 56)),
+          const SizedBox(height: 8),
+          Text(
+            'Entry Saved!',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[800],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Here\'s what your writing revealed:',
+            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              _Chip(
+                label: profile.dominantEmotion,
+                icon: '🎭',
+                color: accentColor,
+              ),
+              _Chip(
+                label: 'Sentiment: ${profile.sentimentLabel}',
+                icon: '📊',
+                color: Colors.blueGrey,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lightbulb_outline, color: accentColor, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    profile.insight,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF333333),
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (profile.detectedKeywords.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              'Detected emotion words:',
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: profile.detectedKeywords
+                  .map(
+                    (kw) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[100],
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        kw,
+                        style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 24),
+
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton(
+                    onPressed: onContinue,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      backgroundColor: const Color(0xFFF8F1E7),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      side: const BorderSide(color: Color(0xFFE9D5BF)),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        color: Color(0xFF7A4B22),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: ElevatedButton.icon(
+                    onPressed: onChatWithAI,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF223A5E),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      elevation: 0,
+                    ),
+                    icon: const Icon(
+                      Icons.psychology_outlined,
+                      color: Color(0xFFFFD089),
+                      size: 17,
+                    ),
+                    label: const Text(
+                      'Talk to MindCare',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ignore: unused_element
+  Color _stressColor(int level) {
+    if (level <= 1) return Colors.green;
+    if (level == 2) return Colors.lightGreen;
+    if (level == 3) return Colors.orange;
+    if (level == 4) return Colors.deepOrange;
+    return Colors.red;
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label, icon;
+  final Color color;
+  const _Chip({required this.label, required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        '$icon  $label',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+// ignore: unused_element
+class _StressBar extends StatelessWidget {
+  final int level;
+  const _StressBar({required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Minimal', 'Low', 'Moderate', 'High', 'Severe'];
+    const colors = [
+      Colors.green,
+      Colors.lightGreen,
+      Colors.orange,
+      Colors.deepOrange,
+      Colors.red,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Stress Level',
+          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: List.generate(5, (i) {
+            return Expanded(
+              child: AnimatedContainer(
+                duration: Duration(milliseconds: 200 + i * 60),
+                height: 8,
+                margin: EdgeInsets.only(right: i < 4 ? 4 : 0),
+                decoration: BoxDecoration(
+                  color: i < level ? colors[level - 1] : Colors.grey[200],
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          labels[level - 1],
+          style: TextStyle(
+            fontSize: 12,
+            color: colors[level - 1],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

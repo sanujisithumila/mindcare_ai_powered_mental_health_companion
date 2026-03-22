@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small notification icon: uses the adaptive icon foreground.
+     Android 5+ renders notification icons as white-on-transparent, so any
+     PNG foreground will be flattened to white — the shape is what matters. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_foreground" />
+</layer-list>

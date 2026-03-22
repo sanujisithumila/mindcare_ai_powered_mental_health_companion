@@ -45,5 +45,35 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+
+	<!-- ── Voice Input permissions ─────────────────────────────────────────── -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MindCare uses your microphone so you can speak your thoughts hands-free to the AI companion.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>MindCare uses speech recognition to convert your voice into text for the AI chatbot.</string>
+
+	<!-- ── Facebook Login ──────────────────────────────────────────────────── -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb1457268439373827</string>
+			</array>
+		</dict>
+	</array>
+	<key>FacebookAppID</key>
+	<string>1457268439373827</string>
+	<key>FacebookDisplayName</key>
+	<string>MindCare</string>
+	<key>FacebookClientToken</key>
+	<string>REPLACE_WITH_CLIENT_TOKEN_FROM_FB_DASHBOARD</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>fbapi</string>
+		<string>fb-messenger-share-api</string>
+		<string>fbauth2</string>
+		<string>fbshareextension</string>
+	</array>
 </dict>
 </plist>

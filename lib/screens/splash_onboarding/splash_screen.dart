@@ -18,12 +18,17 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
 
+  // Letter-by-letter reveal for "Take a deep breath"
+  final String _splashText = "Take a deep breath";
+  int _visibleLetters = 0;
+  Timer? _letterTimer;
+
   final Random _random = Random();
   final int _numLeaves = 10;
 
-  List<double> _startX = [];
-  List<double> _size = [];
-  List<double> _speed = [];
+  final List<double> _startX = [];
+  final List<double> _size = [];
+  final List<double> _speed = [];
 
   @override
   void initState() {
@@ -37,12 +42,13 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: const Duration(seconds: 7),
     )..repeat();
 
+    // Reduced fade-in from 4s → 2.5s
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(milliseconds: 2500),
     )..forward();
 
     _fadeAnimation = CurvedAnimation(
@@ -54,15 +60,34 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
 
+    // Start letter-by-letter text reveal after 800ms
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (!mounted) return;
+      _letterTimer = Timer.periodic(const Duration(milliseconds: 70), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        setState(() {
+          if (_visibleLetters < _splashText.length) {
+            _visibleLetters++;
+          } else {
+            timer.cancel();
+          }
+        });
+      });
+    });
+
     AudioService().play('sounds/calm_sound.mp3');
 
-    Timer(const Duration(seconds: 9), () {
+    // Fade out at 6s, navigate at 7s (reduced from 9s/10s)
+    Timer(const Duration(seconds: 6), () {
       if (mounted) {
         _fadeController.reverse();
       }
     });
 
-    Timer(const Duration(seconds: 10), () {
+    Timer(const Duration(seconds: 7), () {
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -82,6 +107,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _letterTimer?.cancel();
     _controller.dispose();
     _fadeController.dispose();
     super.dispose();
@@ -96,7 +122,7 @@ class _SplashScreenState extends State<SplashScreen>
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF4FC3F7), Color(0xFF81C784)],
+                colors: [Color(0xFF0E365E), Color(0xFF00BFA5)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -116,7 +142,7 @@ class _SplashScreenState extends State<SplashScreen>
                       angle: top / 100,
                       child: Icon(
                         Icons.local_florist,
-                        color: Colors.greenAccent.withOpacity(0.6),
+                        color: Colors.greenAccent.withValues(alpha: 0.6),
                         size: _size[index],
                       ),
                     ),
@@ -135,15 +161,17 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      // Logo replaced with MindCare_logo1-Photoroom.png
                       Image.asset(
-                        'assets/images/logo1.png',
+                        'assets/images/MindCare_logo1-Photoroom.png',
                         width: 200,
                         height: 200,
                       ),
                       const SizedBox(height: 24),
-                      const Text(
-                        "Take a deep breath",
-                        style: TextStyle(
+                      // Letter-by-letter reveal
+                      Text(
+                        _splashText.substring(0, _visibleLetters),
+                        style: const TextStyle(
                           fontSize: 32,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,

@@ -1,3 +1,6 @@
 {
-    "java.configuration.updateBuildConfiguration": "disabled"
+    "java.configuration.updateBuildConfiguration": "disabled",
+    "java.import.gradle.wrapper.enabled": true,
+    "java.import.gradle.version": "8.11.1",
+    "gradle.wrapper.enabled.for.legacy.projects": true
 }

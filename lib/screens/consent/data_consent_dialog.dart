@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+/// Shows the data consent dialog.
+/// Returns a [Map<String, bool>] with consent choices when the user accepts,
+/// or [null] when the user cancels.
 class DataConsentDialog extends StatefulWidget {
-  final Function(Map<String, bool> consents) onConsent;
-
-  const DataConsentDialog({super.key, required this.onConsent});
+  const DataConsentDialog({super.key});
 
   @override
   State<DataConsentDialog> createState() => _DataConsentDialogState();
@@ -27,7 +28,10 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white, const Color(0xFF4FC3F7).withOpacity(0.05)],
+              colors: [
+                Colors.white,
+                const Color(0xFF4FC3F7).withValues(alpha: 0.05),
+              ],
             ),
           ),
           child: Column(
@@ -36,7 +40,7 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E365E).withOpacity(0.1),
+                  color: const Color(0xFF0E365E).withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -86,7 +90,7 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00BFA5).withOpacity(0.08),
+                  color: const Color(0xFF00BFA5).withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
@@ -134,11 +138,10 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
                     child: ElevatedButton(
                       onPressed: _allAccepted
                           ? () {
-                              widget.onConsent({
+                              Navigator.pop(context, {
                                 'appData': _appData,
                                 'analytics': _analytics,
                               });
-                              Navigator.pop(context, true);
                             }
                           : null,
                       style: ElevatedButton.styleFrom(
@@ -182,8 +185,8 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: value
-              ? const Color(0xFF00BFA5).withOpacity(0.4)
-              : Colors.grey.withOpacity(0.2),
+              ? const Color(0xFF00BFA5).withValues(alpha: 0.4)
+              : Colors.grey.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -192,7 +195,7 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF0E365E).withOpacity(0.08),
+              color: const Color(0xFF0E365E).withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(icon, color: const Color(0xFF0E365E), size: 18),
@@ -220,7 +223,7 @@ class _DataConsentDialogState extends State<DataConsentDialog> {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.1),
+                          color: Colors.red.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: const Text(

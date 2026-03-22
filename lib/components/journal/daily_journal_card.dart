@@ -40,7 +40,7 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
         }
       });
     } catch (e) {
-      print('Error loading journal data: $e');
+      debugPrint('Error loading journal data: $e');
     }
   }
 
@@ -57,12 +57,12 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF9E6), // Soft yellow/cream background
+          color: const Color(0xFFEFF7F6), // soft calming teal-white
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
+              color: const Color(0xFF26A69A).withValues(alpha: 0.08),
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
@@ -75,11 +75,11 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFB74D),
+                    color: const Color(0xFF26A69A), // softTeal
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
-                    Icons.menu_book,
+                    Icons.menu_book_rounded,
                     color: Colors.white,
                     size: 24,
                   ),
@@ -112,7 +112,7 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFE0B2), // Light orange bg
+                      color: const Color(0xFFDFF5F2), // soft teal tint
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -120,7 +120,7 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
                       children: [
                         const Icon(
                           Icons.local_fire_department,
-                          color: Color(0xFFFF6F00), // Orange flame
+                          color: Color(0xFF26A69A),
                           size: 18,
                         ),
                         const SizedBox(width: 4),
@@ -129,7 +129,7 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFFFF6F00),
+                            color: Color(0xFF26A69A),
                           ),
                         ),
                       ],
@@ -143,9 +143,12 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.7),
+                  color: const Color(0xFFE8F5F3),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFFE0B2), width: 1),
+                  border: Border.all(
+                    color: const Color(0xFF26A69A).withValues(alpha: 0.25),
+                    width: 1,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,25 +179,44 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
 
             const SizedBox(height: 16),
 
-            SizedBox(
+            // Gradient "Write Entry" button
+            Container(
               width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _navigateToWriteEntry,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00BFA5), // Teal button
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
+              height: 50,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0E365E), Color(0xFF26A69A)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
                 ),
-                icon: const Icon(Icons.edit, color: Colors.white, size: 20),
-                label: const Text(
-                  'Write Entry',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF26A69A).withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _navigateToWriteEntry,
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.edit_rounded, color: Colors.white, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Write Entry',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

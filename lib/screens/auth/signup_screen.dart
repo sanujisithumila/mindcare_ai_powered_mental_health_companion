@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/data_privacy_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/utils/validators.dart';
-import 'package:mindcare_ai_powered_mental_health_companion/components/password_strength_indicator.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/auth/password_strength_indicator.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/screens/consent/data_consent_dialog.dart';
 import 'package:flutter/services.dart';
 
@@ -30,15 +32,38 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _agreedToTerms = false;
   bool _isLoading = false;
 
+  // Letter-by-letter for "Get Started"
+  final String _titleText = "Get Started";
+  int _visibleLetters = 0;
+  Timer? _letterTimer;
+
   @override
   void initState() {
     super.initState();
     AudioService().stop();
     _passwordController.addListener(() => setState(() {}));
+    _startTitleAnimation();
+  }
+
+  void _startTitleAnimation() {
+    _letterTimer = Timer.periodic(const Duration(milliseconds: 80), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        if (_visibleLetters < _titleText.length) {
+          _visibleLetters++;
+        } else {
+          timer.cancel();
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
+    _letterTimer?.cancel();
     _fullNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -86,23 +111,6 @@ class _SignupScreenState extends State<SignupScreen> {
         false;
   }
 
-  String _getFirebaseErrorMessage(String errorCode) {
-    switch (errorCode) {
-      case 'email-already-in-use':
-        return 'This email is already registered. Please login instead.';
-      case 'invalid-email':
-        return 'Invalid email address format.';
-      case 'operation-not-allowed':
-        return 'Registration is currently disabled. Please contact support.';
-      case 'weak-password':
-        return 'Password is too weak. Please use a stronger password.';
-      case 'network-request-failed':
-        return 'Network error. Please check your internet connection.';
-      default:
-        return 'Registration failed. Please try again.';
-    }
-  }
-
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -143,45 +151,93 @@ class _SignupScreenState extends State<SignupScreen> {
     final phone = _phoneController.text.trim();
     final password = _passwordController.text.trim();
 
-    final consentGiven = await showDialog<bool>(
+    // Step 1: Check if email is already registered
+    setState(() => _isLoading = true);
+    try {
+      // ignore: deprecated_member_use
+      final methods = await FirebaseAuth.instance.fetchSignInMethodsForEmail(
+        email,
+      );
+      if (!mounted) return;
+      if (methods.isNotEmpty) {
+        _showErrorSnackBar(
+          'An account with this email already exists. Please sign in instead.',
+        );
+        return;
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'invalid-email') {
+        _showErrorSnackBar('Invalid email address format.');
+        return;
+      }
+      // other errors — proceed to signup which will surface them
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+
+    // Step 2: Show consent dialog — returns Map<String, bool> on Accept, null on Cancel
+    final consents = await showDialog<Map<String, bool>>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => DataConsentDialog(
-        onConsent: (consents) async {
-          setState(() => _isLoading = true);
-          try {
-            final user = await _authService.signUp(
-              fullName: fullName,
-              email: email,
-              phone: phone,
-              password: password,
-            );
-
-            if (user != null) {
-              await DataPrivacyService().saveConsentRecord(
-                userId: user.uid,
-                consents: consents,
-              );
-            }
-          } catch (e) {
-            rethrow;
-          } finally {
-            if (mounted) setState(() => _isLoading = false);
-          }
-        },
-      ),
+      builder: (context) => const DataConsentDialog(),
     );
 
-    if (consentGiven != true || !mounted) return;
+    if (consents == null || !mounted) return; // user cancelled
 
-    _showSuccessSnackBar('Account created successfully! Please log in.');
-    Navigator.pushReplacementNamed(context, '/login');
+    // Step 3: Attempt signup — all errors are caught here, not swallowed inside dialog
+    setState(() => _isLoading = true);
+    try {
+      final user = await _authService.signUp(
+        fullName: fullName,
+        email: email,
+        phone: phone,
+        password: password,
+      );
+
+      if (user != null) {
+        await DataPrivacyService().saveConsentRecord(
+          userId: user.uid,
+          consents: consents,
+        );
+      }
+
+      if (!mounted) return;
+      _showSuccessSnackBar('Account created successfully! Please log in.');
+      Navigator.pushReplacementNamed(context, '/login');
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      String errorMessage;
+      switch (e.code) {
+        case 'weak-password':
+          errorMessage = 'Password must be at least 6 characters.';
+          break;
+        case 'invalid-email':
+          errorMessage = 'Invalid email address format.';
+          break;
+        default:
+          errorMessage = 'Registration failed. Please try again.';
+      }
+      _showErrorSnackBar(errorMessage);
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('Registration failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _handleBackPress,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _handleBackPress();
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
@@ -260,7 +316,7 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 20,
               spreadRadius: 5,
               offset: const Offset(0, -5),
@@ -304,9 +360,9 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Widget _buildTitle() {
-    return const Text(
-      "Get Started",
-      style: TextStyle(
+    return Text(
+      _titleText.substring(0, _visibleLetters),
+      style: const TextStyle(
         fontSize: 32,
         fontWeight: FontWeight.bold,
         color: Color(0xFF0E365E),
@@ -460,7 +516,7 @@ class _SignupScreenState extends State<SignupScreen> {
             borderRadius: BorderRadius.circular(15),
           ),
           elevation: 5,
-          shadowColor: Colors.black.withOpacity(0.2),
+          shadowColor: Colors.black.withValues(alpha: 0.2),
         ),
         child: _isLoading
             ? const SizedBox(
@@ -511,7 +567,7 @@ class _SignupScreenState extends State<SignupScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             spreadRadius: 2,
             offset: const Offset(0, 4),
@@ -547,7 +603,7 @@ class _SignupScreenState extends State<SignupScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.black38),
         filled: true,
-        fillColor: Colors.black12.withOpacity(0.03),
+        fillColor: Colors.black12.withValues(alpha: 0.03),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide.none,

@@ -394,17 +394,23 @@ abstract class AppLocalizations {
   /// **'Meditation'**
   String get meditation;
 
+  /// No description provided for @therapy.
+  ///
+  /// In en, this message translates to:
+  /// **'Therapy'**
+  String get therapy;
+
+  /// No description provided for @breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathing'**
+  String get breathing;
+
   /// No description provided for @sleep.
   ///
   /// In en, this message translates to:
   /// **'Sleep'**
   String get sleep;
-
-  /// No description provided for @stress.
-  ///
-  /// In en, this message translates to:
-  /// **'Stress'**
-  String get stress;
 
   /// No description provided for @focus.
   ///
@@ -412,11 +418,59 @@ abstract class AppLocalizations {
   /// **'Focus'**
   String get focus;
 
-  /// No description provided for @breathing.
+  /// No description provided for @selfMotivation.
   ///
   /// In en, this message translates to:
-  /// **'Breathing'**
-  String get breathing;
+  /// **'Self Motivation'**
+  String get selfMotivation;
+
+  /// No description provided for @stress.
+  ///
+  /// In en, this message translates to:
+  /// **'Stress'**
+  String get stress;
+
+  /// No description provided for @wellness.
+  ///
+  /// In en, this message translates to:
+  /// **'Wellness'**
+  String get wellness;
+
+  /// No description provided for @music.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get music;
+
+  /// No description provided for @myFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'My Favorites'**
+  String get myFavorites;
+
+  /// No description provided for @recentlyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Used'**
+  String get recentlyUsed;
+
+  /// No description provided for @guidedMeditation.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided meditation for your mental wellness'**
+  String get guidedMeditation;
+
+  /// No description provided for @tools.
+  ///
+  /// In en, this message translates to:
+  /// **'TOOLS'**
+  String get tools;
+
+  /// No description provided for @exercises.
+  ///
+  /// In en, this message translates to:
+  /// **'EXERCISES'**
+  String get exercises;
 
   /// No description provided for @videoCompleted.
   ///
@@ -1261,7 +1315,7 @@ abstract class AppLocalizations {
   /// No description provided for @nextCheckIn.
   ///
   /// In en, this message translates to:
-  /// **'Next: Daily Check-In'**
+  /// **'Write in your Journal'**
   String get nextCheckIn;
 
   /// No description provided for @completeToChatMindCare.

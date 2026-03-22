@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/utils/validators.dart';
@@ -18,8 +19,36 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _isLoading = false;
   bool _emailSent = false;
 
+  // Letter-by-letter for "Forgot Password?"
+  final String _titleText = "Forgot Password?";
+  int _visibleLetters = 0;
+  Timer? _letterTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTitleAnimation();
+  }
+
+  void _startTitleAnimation() {
+    _letterTimer = Timer.periodic(const Duration(milliseconds: 80), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        if (_visibleLetters < _titleText.length) {
+          _visibleLetters++;
+        } else {
+          timer.cancel();
+        }
+      });
+    });
+  }
+
   @override
   void dispose() {
+    _letterTimer?.cancel();
     _emailController.dispose();
     super.dispose();
   }
@@ -45,7 +74,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           duration: Duration(seconds: 4),
         ),
       );
-
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -148,7 +176,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 20,
                       spreadRadius: 5,
                       offset: const Offset(0, -5),
@@ -179,10 +207,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 25),
-          const Text(
-            "Forgot Password?",
-            style: TextStyle(
-              fontSize: 32,
+          Text(
+            _titleText.substring(0, _visibleLetters),
+            style: const TextStyle(
+              fontSize: 30,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0E365E),
             ),
@@ -202,7 +230,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   spreadRadius: 2,
                   offset: const Offset(0, 4),
@@ -220,7 +248,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 hintText: "Email Address",
                 hintStyle: const TextStyle(color: Colors.black38),
                 filled: true,
-                fillColor: Colors.black12.withOpacity(0.03),
+                fillColor: Colors.black12.withValues(alpha: 0.03),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
                   borderSide: BorderSide.none,
@@ -255,7 +283,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   borderRadius: BorderRadius.circular(15),
                 ),
                 elevation: 5,
-                shadowColor: Colors.black.withOpacity(0.2),
+                shadowColor: Colors.black.withValues(alpha: 0.2),
               ),
               child: _isLoading
                   ? const SizedBox(
@@ -380,7 +408,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 borderRadius: BorderRadius.circular(15),
               ),
               elevation: 5,
-              shadowColor: Colors.black.withOpacity(0.2),
+              shadowColor: Colors.black.withValues(alpha: 0.2),
             ),
             child: const Text(
               "Back to Login",

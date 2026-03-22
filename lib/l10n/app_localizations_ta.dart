@@ -162,16 +162,43 @@ class AppLocalizationsTa extends AppLocalizations {
   String get meditation => 'தியானம்';
 
   @override
-  String get sleep => 'தூக்கம்';
+  String get therapy => 'சிகிச்சை';
 
   @override
-  String get stress => 'மன அழுத்தம்';
+  String get breathing => 'மூச்சு பயிற்சி';
+
+  @override
+  String get sleep => 'தூக்கம்';
 
   @override
   String get focus => 'கவனம்';
 
   @override
-  String get breathing => 'மூச்சு பயிற்சி';
+  String get selfMotivation => 'சுய உந்துதல்';
+
+  @override
+  String get stress => 'மன அழுத்தம்';
+
+  @override
+  String get wellness => 'ஆரோக்கியம்';
+
+  @override
+  String get music => 'இசை';
+
+  @override
+  String get myFavorites => 'என் விருப்பங்கள்';
+
+  @override
+  String get recentlyUsed => 'சமீபத்தில் பயன்படுத்தியது';
+
+  @override
+  String get guidedMeditation => 'உங்கள் மன நலனுக்கான வழிகாட்டி தியானம்';
+
+  @override
+  String get tools => 'கருவிகள்';
+
+  @override
+  String get exercises => 'பயிற்சிகள்';
 
   @override
   String get videoCompleted => 'வீடியோ முடிந்தது!';
@@ -623,7 +650,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get moodSaveError => 'மனநிலையைச் சேமிக்க முடியவில்லை';
 
   @override
-  String get nextCheckIn => 'அடுத்து: தினசரி சரிபார்ப்பு';
+  String get nextCheckIn => 'உங்கள் நாட்குறிப்பில் எழுதுங்கள்';
 
   @override
   String get completeToChatMindCare =>

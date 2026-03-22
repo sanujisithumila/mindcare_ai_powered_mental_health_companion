@@ -159,16 +159,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get meditation => 'Meditation';
 
   @override
-  String get sleep => 'Sleep';
+  String get therapy => 'Therapy';
 
   @override
-  String get stress => 'Stress';
+  String get breathing => 'Breathing';
+
+  @override
+  String get sleep => 'Sleep';
 
   @override
   String get focus => 'Focus';
 
   @override
-  String get breathing => 'Breathing';
+  String get selfMotivation => 'Self Motivation';
+
+  @override
+  String get stress => 'Stress';
+
+  @override
+  String get wellness => 'Wellness';
+
+  @override
+  String get music => 'Music';
+
+  @override
+  String get myFavorites => 'My Favorites';
+
+  @override
+  String get recentlyUsed => 'Recently Used';
+
+  @override
+  String get guidedMeditation => 'Guided meditation for your mental wellness';
+
+  @override
+  String get tools => 'TOOLS';
+
+  @override
+  String get exercises => 'EXERCISES';
 
   @override
   String get videoCompleted => 'Video Completed!';
@@ -614,7 +641,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moodSaveError => 'Failed to save mood';
 
   @override
-  String get nextCheckIn => 'Next: Daily Check-In';
+  String get nextCheckIn => 'Write in your Journal';
 
   @override
   String get completeToChatMindCare => 'Complete it to chat with MindCare';

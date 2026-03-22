@@ -1,230 +1,226 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../models/therapist_model.dart';
+import '../../components/shared/booking_stepper.dart';
+import '../../providers/nav_controller.dart';
+import 'jitsi_call_screen.dart';
 
-class BookingConfirmationScreen extends StatefulWidget {
+/// Booking confirmation  Step 3 of the 3-phase booking flow.
+class BookingConfirmationScreen extends StatelessWidget {
   final Therapist therapist;
   final DateTime selectedDate;
   final String selectedTime;
+  final String jitsiRoomId;
+  final String bookingId;
 
   const BookingConfirmationScreen({
     super.key,
     required this.therapist,
     required this.selectedDate,
     required this.selectedTime,
+    this.jitsiRoomId = '',
+    this.bookingId = '',
   });
 
-  @override
-  State<BookingConfirmationScreen> createState() =>
-      _BookingConfirmationScreenState();
-}
+  static const Color _navy = Color(0xFF0E365E);
+  static const Color _teal = Color(0xFF00BFA5);
 
-class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
+  String get _counselorName {
+    final name = therapist.name.trim();
+    return name.isEmpty ? 'Counselor' : name;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sessionStart = _sessionStartDateTime(selectedDate, selectedTime);
+    final joinOpensAt = sessionStart.subtract(const Duration(minutes: 30));
+    final joinClosesAt = sessionStart.add(const Duration(minutes: 90));
+    final now = DateTime.now();
+    final canJoinNow = now.isAfter(joinOpensAt) && now.isBefore(joinClosesAt);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFF),
+      backgroundColor: const Color(0xFFF0F4F8),
       appBar: AppBar(
         title: const Text(
-          'Booking Confirmation',
+          'Booking Confirmed',
           style: TextStyle(
-            color: Color(0xFF0E365E),
+            color: _navy,
             fontWeight: FontWeight.w600,
+            fontSize: 17,
           ),
         ),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: Color(0xFF0E365E),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        automaticallyImplyLeading: false,
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(40),
-              color: Colors.white,
+      body: Column(
+        children: [
+          BookingStepper(currentStep: 3),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
               child: Column(
                 children: [
-                  Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F5E9),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      size: 40,
-                      color: Color(0xFF00BFA5),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Appointment Booked!',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0E365E),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'With ${widget.therapist.name}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 16),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-
-            Container(
-              padding: const EdgeInsets.all(24),
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Appointment Details',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0E365E),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildDetailRow(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Date',
-                    value: '${_getFormattedDate(widget.selectedDate)}',
-                  ),
+                  _SuccessBanner(therapistName: _counselorName),
                   const SizedBox(height: 16),
-                  _buildDetailRow(
-                    icon: Icons.access_time_rounded,
-                    label: 'Time',
-                    value: widget.selectedTime,
-                  ),
-                  const SizedBox(height: 16),
-                  _buildDetailRow(
-                    icon: Icons.video_call_rounded,
-                    label: 'Session Type',
-                    value: 'Google Meet Video Call',
-                  ),
-                  const SizedBox(height: 16),
-                  _buildDetailRow(
-                    icon: Icons.attach_money_rounded,
-                    label: 'Fee',
-                    value: '\$${widget.therapist.consultationFee}',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-
-            Container(
-              padding: const EdgeInsets.all(24),
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Meeting Information',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0E365E),
+                  _SectionCard(
+                    title: 'Appointment Details',
+                    child: Column(
+                      children: [
+                        _DetailRow(
+                          icon: Icons.person_outline_rounded,
+                          label: 'Counselor',
+                          value: _counselorName,
+                        ),
+                        const _Divider(),
+                        _DetailRow(
+                          icon: Icons.psychology_outlined,
+                          label: 'Specialization',
+                          value: therapist.specialization,
+                        ),
+                        const _Divider(),
+                        _DetailRow(
+                          icon: Icons.calendar_today_rounded,
+                          label: 'Date',
+                          value: _formatDate(selectedDate),
+                        ),
+                        const _Divider(),
+                        _DetailRow(
+                          icon: Icons.access_time_rounded,
+                          label: 'Time',
+                          value: selectedTime,
+                        ),
+                        const _Divider(),
+                        _DetailRow(
+                          icon: Icons.attach_money_rounded,
+                          label: 'Fee',
+                          value: 'Rs. 4000',
+                        ),
+                        const _Divider(),
+                        _DetailRow(
+                          icon: Icons.video_call_rounded,
+                          label: 'Session Type',
+                          value: 'Jitsi Meet Video Call',
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE3F2FD),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                  _SectionCard(
+                    title: 'Video Session',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Image.asset(
-                              'assets/google_meet.png', // Add your Google Meet icon
-                              width: 24,
-                              height: 24,
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Google Meet Link',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0E365E),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5F3),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: _teal.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.videocam_rounded,
+                                  color: _teal,
+                                  size: 22,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'meet.google.com/abc-xyz-123',
-                          style: TextStyle(
-                            color: Color(0xFF00BFA5),
-                            decoration: TextDecoration.underline,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Jitsi Meet',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: _navy,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      jitsiRoomId.isNotEmpty
+                                          ? 'Room: $jitsiRoomId'
+                                          : 'Session room will be ready at the scheduled time',
+                                      style: TextStyle(
+                                        color: jitsiRoomId.isNotEmpty
+                                            ? _teal
+                                            : Colors.grey,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        if (jitsiRoomId.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: canJoinNow
+                                  ? () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => JitsiCallScreen(
+                                          roomId: jitsiRoomId,
+                                          counselorName: _counselorName,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                              icon: const Icon(
+                                Icons.video_call_rounded,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                canJoinNow
+                                    ? 'Join Session Now'
+                                    : 'Join opens at ${DateFormat('hh:mm a').format(joinOpensAt)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: canJoinNow
+                                    ? _teal
+                                    : Colors.grey.shade400,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
                         const Text(
-                          'A confirmation email with the meeting link has been sent to your email address.',
+                          'You can also join from "My Sessions" in your profile at the scheduled time.',
                           style: TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 30),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0E365E),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      minimumSize: const Size(double.infinity, 56),
-                    ),
-                    onPressed: () {
-                      _showCalendarAddedDialog();
-                    },
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.calendar_today, color: Colors.white),
-                        SizedBox(width: 10),
-                        Text(
-                          'Add to Calendar',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF00BFA5),
-                      side: const BorderSide(color: Color(0xFF00BFA5)),
+                      foregroundColor: _teal,
+                      side: const BorderSide(color: _teal),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30),
                       ),
@@ -232,10 +228,11 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       minimumSize: const Size(double.infinity, 56),
                     ),
                     onPressed: () {
-                      Navigator.popUntil(context, (route) => route.isFirst);
+                      context.read<NavController>().goTo(4);
+                      Navigator.popUntil(context, (r) => r.isFirst);
                     },
                     child: const Text(
-                      'Return to Home',
+                      'Return to My Sessions',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -245,49 +242,14 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 ],
               ),
             ),
-
-            const SizedBox(height: 40),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildDetailRow({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, color: const Color(0xFF00BFA5), size: 24),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0E365E),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  String _getFormattedDate(DateTime date) {
-    final months = [
+  String _formatDate(DateTime date) {
+    const months = [
       'January',
       'February',
       'March',
@@ -304,24 +266,167 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  void _showCalendarAddedDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(
-          'Added to Calendar',
-          style: TextStyle(color: Color(0xFF0E365E)),
-        ),
-        content: const Text(
-          'Your appointment has been added to your calendar. You will receive a reminder 1 hour before the session.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+  DateTime _sessionStartDateTime(DateTime date, String timeString) {
+    try {
+      final parsedTime = DateFormat('hh:mm a').parse(timeString);
+      return DateTime(
+        date.year,
+        date.month,
+        date.day,
+        parsedTime.hour,
+        parsedTime.minute,
+      );
+    } catch (_) {
+      return date;
+    }
+  }
+}
+
+class _SuccessBanner extends StatelessWidget {
+  final String therapistName;
+  const _SuccessBanner({required this.therapistName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE8F5F3),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              size: 38,
+              color: Color(0xFF00BFA5),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Appointment Booked!',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0E365E),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'With $therapistName',
+            style: const TextStyle(color: Colors.grey, fontSize: 15),
           ),
         ],
       ),
     );
   }
+}
+
+class _SectionCard extends StatelessWidget {
+  final String title;
+  final Widget child;
+  const _SectionCard({required this.title, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF0E365E),
+            ),
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  const _DetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFF00BFA5), size: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0E365E),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, color: Color(0xFFF0F0F0));
 }

@@ -158,16 +158,43 @@ class AppLocalizationsSi extends AppLocalizations {
   String get meditation => 'භාවනාව';
 
   @override
-  String get sleep => 'නිදරා ගනීම';
+  String get therapy => 'චිකිත්සාව';
 
   @override
-  String get stress => 'ආතතිය';
+  String get breathing => 'ශ්වසනය';
+
+  @override
+  String get sleep => 'නිදරා ගනීම';
 
   @override
   String get focus => 'බලය කෙන්ද්‍රීකරණය';
 
   @override
-  String get breathing => 'ශ්වසනය';
+  String get selfMotivation => 'ස්වයං පෙළඹීම';
+
+  @override
+  String get stress => 'ආතතිය';
+
+  @override
+  String get wellness => 'සෞඛ්‍ය';
+
+  @override
+  String get music => 'සංගීතය';
+
+  @override
+  String get myFavorites => 'මගේ ප්‍රියතම';
+
+  @override
+  String get recentlyUsed => 'මෑතකදී භාවිතා කරන ලද';
+
+  @override
+  String get guidedMeditation => 'ඔබේ මානසික සෞඛ්‍ය සඳහා මෙහෙය වූ භාවනාව';
+
+  @override
+  String get tools => 'මෙවලම්';
+
+  @override
+  String get exercises => 'ව්‍යායාම';
 
   @override
   String get videoCompleted => 'වීඩියෝව සම්පූර්ණයි!';
@@ -613,7 +640,7 @@ class AppLocalizationsSi extends AppLocalizations {
   String get moodSaveError => 'මනෝභාවය සුරැකීමට නොහැකි විය';
 
   @override
-  String get nextCheckIn => 'මීළඟ: දෛනික පරීක්ෂාව';
+  String get nextCheckIn => 'ඔබේ සඟරාවේ ලියන්න';
 
   @override
   String get completeToChatMindCare =>

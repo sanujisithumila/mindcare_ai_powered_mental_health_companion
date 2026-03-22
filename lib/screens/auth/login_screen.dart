@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/utils/validators.dart';
@@ -13,7 +14,8 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final AuthService _authService = AuthService();
   final SessionService _sessionService = SessionService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -27,11 +29,33 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _rememberMe = false;
   bool _isLoading = false;
 
+  // Letter-by-letter for "Welcome Back"
+  final String _titleText = "Welcome Back";
+  int _visibleLetters = 0;
+  Timer? _letterTimer;
+
   @override
   void initState() {
     super.initState();
     _loadRememberedCredentials();
     AudioService().stop();
+    _startTitleAnimation();
+  }
+
+  void _startTitleAnimation() {
+    _letterTimer = Timer.periodic(const Duration(milliseconds: 80), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        if (_visibleLetters < _titleText.length) {
+          _visibleLetters++;
+        } else {
+          timer.cancel();
+        }
+      });
+    });
   }
 
   Future<void> _loadRememberedCredentials() async {
@@ -49,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      print('Error loading credentials: $e');
+      debugPrint('Error loading credentials: $e');
     }
   }
 
@@ -66,12 +90,13 @@ class _LoginScreenState extends State<LoginScreen> {
         await _secureStorage.write(key: 'remember_me', value: 'false');
       }
     } catch (e) {
-      print('Error saving credentials: $e');
+      debugPrint('Error saving credentials: $e');
     }
   }
 
   @override
   void dispose() {
+    _letterTimer?.cancel();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
@@ -93,6 +118,8 @@ class _LoginScreenState extends State<LoginScreen> {
         return 'Invalid email or password. Please check your credentials.';
       case 'network-request-failed':
         return 'Network error. Please check your internet connection.';
+      case 'account-suspended':
+        return 'Your account has been suspended. Please contact support.';
       default:
         return 'Login failed. Please try again.';
     }
@@ -179,6 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (user != null) {
         await _sessionService.initializeSession();
+        if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -188,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "Welcome! Let's start your wellness journey today 🌸",
+                    "Welcome! Let's start your wellness journey today",
                     style: TextStyle(fontSize: 15),
                   ),
                 ),
@@ -271,6 +299,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (user != null) {
         await _sessionService.initializeSession();
+        if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -280,7 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "You're here! Remember: your mental health matters 💙",
+                    "You're here! Remember: your mental health matters",
                     style: TextStyle(fontSize: 15),
                   ),
                 ),
@@ -414,7 +443,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 20,
                       spreadRadius: 5,
                       offset: const Offset(0, -5),
@@ -433,9 +462,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 25),
-                          const Text(
-                            "Welcome Back",
-                            style: TextStyle(
+                          Text(
+                            _titleText.substring(0, _visibleLetters),
+                            style: const TextStyle(
                               fontSize: 32,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0E365E),
@@ -450,7 +479,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
+                                  color: Colors.black.withValues(alpha: 0.05),
                                   blurRadius: 10,
                                   spreadRadius: 2,
                                   offset: const Offset(0, 4),
@@ -475,7 +504,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
+                                  color: Colors.black.withValues(alpha: 0.05),
                                   blurRadius: 10,
                                   spreadRadius: 2,
                                   offset: const Offset(0, 4),
@@ -545,7 +574,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   borderRadius: BorderRadius.circular(15),
                                 ),
                                 elevation: 5,
-                                shadowColor: Colors.black.withOpacity(0.2),
+                                shadowColor: Colors.black.withValues(
+                                  alpha: 0.2,
+                                ),
                               ),
                               child: _isLoading
                                   ? const SizedBox(
@@ -591,7 +622,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 backgroundColor: Colors.white,
                                 elevation: 3,
-                                shadowColor: Colors.black.withOpacity(0.1),
+                                shadowColor: Colors.black.withValues(
+                                  alpha: 0.1,
+                                ),
                               ),
                               icon: Image.asset(
                                 "assets/icons/google.png",
@@ -621,7 +654,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 backgroundColor: Colors.white,
                                 elevation: 3,
-                                shadowColor: Colors.black.withOpacity(0.1),
+                                shadowColor: Colors.black.withValues(
+                                  alpha: 0.1,
+                                ),
                               ),
                               icon: Image.asset(
                                 "assets/icons/facebook.png",
@@ -737,7 +772,7 @@ class _LoginScreenState extends State<LoginScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.black38),
         filled: true,
-        fillColor: Colors.black12.withOpacity(0.03),
+        fillColor: Colors.black12.withValues(alpha: 0.03),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide.none,

@@ -80,8 +80,8 @@ class _InitializeQuestionnairesScreenState
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: _success
-                      ? Colors.green.withOpacity(0.1)
-                      : Colors.orange.withOpacity(0.1),
+                      ? Colors.green.withValues(alpha: 0.1)
+                      : Colors.orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _success ? Colors.green : Colors.orange,
@@ -130,7 +130,7 @@ class _InitializeQuestionnairesScreenState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: Colors.blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Row(

@@ -23,8 +23,52 @@ class MoodProvider with ChangeNotifier {
   /// Show the wellbeing questionnaire card every 2 days after the last completion.
   /// If never completed, always show it.
   bool get shouldShowQuestionnaireCard {
-    if (_lastCompletionDate == null) return true;
-    return DateTime.now().difference(_lastCompletionDate!).inDays >= 2;
+    return shouldShowQuestionnaireCardForDate(
+      _lastCompletionDate,
+      DateTime.now(),
+    );
+  }
+
+  @visibleForTesting
+  static bool shouldShowQuestionnaireCardForDate(
+    DateTime? lastCompletionDate,
+    DateTime now,
+  ) {
+    if (lastCompletionDate == null) return true;
+    return now.difference(lastCompletionDate).inDays >= 2;
+  }
+
+  @visibleForTesting
+  static double averageMoodForRatings(List<int> ratings) {
+    if (ratings.isEmpty) return 0.0;
+    final total = ratings.fold<int>(0, (sum, value) => sum + value);
+    return total / ratings.length;
+  }
+
+  @visibleForTesting
+  static String moodTrendForRatings(List<int> ratings) {
+    if (ratings.length < 2) return 'stable';
+    final split = (ratings.length / 2).floor().clamp(1, ratings.length);
+    final first = ratings.take(split).toList();
+    final second = ratings.skip(split).toList();
+
+    final firstAvg = averageMoodForRatings(first);
+    final secondAvg = second.isEmpty ? firstAvg : averageMoodForRatings(second);
+
+    if (secondAvg - firstAvg >= 0.35) return 'improving';
+    if (firstAvg - secondAvg >= 0.35) return 'declining';
+    return 'stable';
+  }
+
+  @visibleForTesting
+  static bool moodSuddenDropDetected(List<DateTime> dates, List<int> ratings) {
+    if (dates.length != ratings.length || dates.length < 2) return false;
+    for (int i = 1; i < dates.length; i++) {
+      final dayGap = dates[i].difference(dates[i - 1]).inDays.abs();
+      final drop = ratings[i - 1] - ratings[i];
+      if (dayGap <= 2 && drop >= 2) return true;
+    }
+    return false;
   }
 
   /// Kept for backward compatibility.

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import '../models/therapist_model.dart';
 import 'calendar_service.dart';
@@ -41,6 +42,24 @@ class BookingService {
     required String sessionTime,
   }) {
     return '${counselorId}_${_dateKey(sessionDate)}_${_timeKey(sessionTime)}';
+  }
+
+  @visibleForTesting
+  static String buildSlotIdForTest({
+    required String counselorId,
+    required DateTime sessionDate,
+    required String sessionTime,
+  }) {
+    final dateKey = DateFormat('yyyyMMdd').format(sessionDate);
+    String timeKey;
+    try {
+      timeKey = DateFormat(
+        'HHmm',
+      ).format(DateFormat('hh:mm a').parse(sessionTime));
+    } catch (_) {
+      timeKey = sessionTime.replaceAll(RegExp(r'[^0-9]'), '').padLeft(4, '0');
+    }
+    return '${counselorId}_${dateKey}_$timeKey';
   }
 
   // Pre-generate booking ref (called before payment)
@@ -229,6 +248,14 @@ class BookingService {
         .get();
 
     return conflict.docs.isNotEmpty;
+  }
+
+  @visibleForTesting
+  static bool slotConflictExists({
+    required Set<String> bookedSlots,
+    required String candidateSlot,
+  }) {
+    return bookedSlots.contains(candidateSlot);
   }
 
   Future<Set<String>> getBookedSlotsForDay({

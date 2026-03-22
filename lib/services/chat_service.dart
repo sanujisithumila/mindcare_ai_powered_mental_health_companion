@@ -618,6 +618,97 @@ Rules:
     return _CrisisAssessment(tier1: false, tier2: tier2);
   }
 
+  @visibleForTesting
+  ({bool tier1, bool tier2}) assessCrisisForTest(String text) {
+    final result = _assessCrisis(text);
+    return (tier1: result.tier1, tier2: result.tier2);
+  }
+
+  @visibleForTesting
+  static ({bool tier1, bool tier2}) assessCrisisStaticForTest(String text) {
+    final lower = text.toLowerCase();
+    final tier1 = _tier1Keywords.any(lower.contains);
+    if (tier1) return (tier1: true, tier2: false);
+    final tier2 =
+        _tier2Keywords.any(lower.contains) ||
+        _tier2EscalationPhrases.any(lower.contains);
+    return (tier1: false, tier2: tier2);
+  }
+
+  @visibleForTesting
+  String normalizeLevelForTest(String level) => _normalizeLevel(level);
+
+  @visibleForTesting
+  static String normalizeLevelStaticForTest(String level) {
+    final l = level.toLowerCase();
+    if (l.contains('high')) return 'high';
+    if (l.contains('low')) return 'low';
+    return 'moderate';
+  }
+
+  @visibleForTesting
+  String psychoeducationSnippetForTest(String userText) =>
+      _buildPsychoeducationSnippet(userText);
+
+  @visibleForTesting
+  static String psychoeducationSnippetStaticForTest(String userText) {
+    final lower = userText.toLowerCase();
+    if (_snippetKeywords['anxiety']!.any(lower.contains)) {
+      return 'Something that might help make sense of this: anxiety often activates the fight or flight system, which can make your body feel on high alert even when you are safe.';
+    }
+    if (_snippetKeywords['stress']!.any(lower.contains)) {
+      return 'Did you know ongoing stress can keep your body in a stress cycle where cortisol stays elevated, making it harder to rest and reset emotionally?';
+    }
+    if (_snippetKeywords['loneliness']!.any(lower.contains)) {
+      return 'Something that might help make sense of this: loneliness is a very human signal for connection, not a personal failure.';
+    }
+    if (_snippetKeywords['sleep']!.any(lower.contains)) {
+      return 'Did you know sleep and mental health strongly affect each other, so poor sleep can intensify anxiety and low mood the next day?';
+    }
+    if (_snippetKeywords['grief']!.any(lower.contains)) {
+      return 'Something that might help make sense of this: grief can move in waves and different stages, and that shifting pattern is normal.';
+    }
+    return '';
+  }
+
+  @visibleForTesting
+  List<String> suggestionChipsForTest({
+    required EmotionProfile emotion,
+    required bool tier1,
+    required bool tier2,
+  }) {
+    return _generateSuggestionChips(
+      emotion: emotion,
+      crisis: _CrisisAssessment(tier1: tier1, tier2: tier2),
+    );
+  }
+
+  @visibleForTesting
+  static List<String> suggestionChipsStaticForTest({
+    required EmotionProfile emotion,
+    required bool tier1,
+    required bool tier2,
+  }) {
+    if (tier1) {
+      return const [
+        'Call crisis hotline',
+        'Talk to counselor now',
+        'Emergency support',
+        'I am safe right now',
+      ];
+    }
+    final chips = <String>{'Tell me more', 'Show resources'};
+    if (tier2 ||
+        emotion.dominantEmotion == 'anxiety' ||
+        emotion.sentimentLabel == 'negative') {
+      chips.addAll(['Give me a coping tip', 'Guide breathing']);
+    }
+    if (chips.length < 4) {
+      chips.addAll(['I need advice', 'How to calm down']);
+    }
+    return chips.take(4).toList();
+  }
+
   Future<void> _logCrisisAlert({
     required String message,
     required String severity,

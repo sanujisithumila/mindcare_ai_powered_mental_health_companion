@@ -949,4 +949,40 @@ class NotificationService {
           .delete();
     } catch (_) {}
   }
+
+  @visibleForTesting
+  static List<Map<String, dynamic>> filterTodayInboxForTest({
+    required List<Map<String, dynamic>> inbox,
+    required DateTime now,
+  }) {
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    return inbox.where((item) {
+      final createdAt = item['createdAt'];
+      if (createdAt is DateTime) {
+        return !createdAt.isBefore(startOfDay);
+      }
+      if (createdAt is Timestamp) {
+        return !createdAt.toDate().isBefore(startOfDay);
+      }
+      return false;
+    }).toList();
+  }
+
+  @visibleForTesting
+  static int unreadCountForTest(List<Map<String, dynamic>> inbox) {
+    return inbox.where((item) => item['isRead'] != true).length;
+  }
+
+  @visibleForTesting
+  static List<Map<String, dynamic>> markReadForTest({
+    required List<Map<String, dynamic>> inbox,
+    required String id,
+  }) {
+    return inbox.map((item) {
+      if ((item['id'] as String?) == id) {
+        return {...item, 'isRead': true};
+      }
+      return item;
+    }).toList();
+  }
 }

@@ -319,6 +319,25 @@ class VideoService {
     return extractSessionNumber(video.title) ?? 9999;
   }
 
+  @visibleForTesting
+  static bool isSessionUnlocked({
+    required int sessionOrder,
+    required Set<int> completedSessionOrders,
+  }) {
+    if (sessionOrder <= 1) return true;
+    return completedSessionOrders.contains(sessionOrder - 1);
+  }
+
+  @visibleForTesting
+  static double completionPercentage({
+    required int watchedSeconds,
+    required int totalDurationSeconds,
+  }) {
+    if (totalDurationSeconds <= 0) return 0.0;
+    final clamped = watchedSeconds.clamp(0, totalDurationSeconds);
+    return (clamped / totalDurationSeconds) * 100;
+  }
+
   static int? extractSessionNumber(String title) {
     final m = RegExp(
       r'(?:session|part|episode|ep)\s*[-:#]?\s*(\d+)',

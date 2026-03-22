@@ -141,7 +141,6 @@ flutter:
     - assets/lottie/
     - assets/sounds/
     - assets/images/
-    - .env
 
 # ============================================================================
 # LAUNCHER ICONS CONFIGURATION

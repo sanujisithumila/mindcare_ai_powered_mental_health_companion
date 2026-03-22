@@ -1,4 +1,5 @@
-name: MindCare CI
+name: MindCare CI Pipeline
+run-name: "CI #${{ github.run_number }} - Analyze and Test (${{ github.sha }})"
 
 on:
   push:
@@ -6,7 +7,7 @@ on:
 
 jobs:
   lint:
-    name: Flutter Analyze
+    name: "01 - Flutter Analyze"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +18,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos
 
   unit-tests:
-    name: Flutter Test
+    name: "02 - Flutter Test"
     runs-on: ubuntu-latest
     needs: lint
     steps:

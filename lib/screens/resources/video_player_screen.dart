@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:pod_player/pod_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/video_service.dart';
 import '../../models/video_model.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
   final VideoModel video;
 
-  const VideoPlayerScreen({Key? key, required this.video}) : super(key: key);
+  const VideoPlayerScreen({super.key, required this.video});
 
   @override
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  late YoutubePlayerController _controller;
-  bool _isPlayerReady = false;
-  bool _hasTrackedStart = false;
+  PodPlayerController? _controller;
   bool _hasError = false;
+  bool _isInitialized = false;
   int _watchStartTime = 0;
+  bool _completionTracked = false;
+  int _lastProgressSyncSecond = -1;
 
   @override
   void initState() {
@@ -25,70 +27,78 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     _initializePlayer();
   }
 
-  void _initializePlayer() {
+  Future<void> _initializePlayer() async {
     final videoId = widget.video.videoId;
 
-    print('Initializing player with video ID: $videoId');
-    print('YouTube URL: ${widget.video.youtubeUrl}');
-
-    if (videoId.isEmpty) {
-      print('ERROR: Empty video ID');
-      if (mounted) {
-        setState(() => _hasError = true);
-      }
-      return;
-    }
-
-    if (videoId.length != 11) {
-      print('ERROR: Invalid video ID length: ${videoId.length}');
-      if (mounted) {
-        setState(() => _hasError = true);
-      }
+    if (videoId.isEmpty || videoId.length != 11) {
+      if (mounted) setState(() => _hasError = true);
       return;
     }
 
     _watchStartTime = DateTime.now().millisecondsSinceEpoch;
 
     try {
-      _controller = YoutubePlayerController.fromVideoId(
-        videoId: videoId,
-        autoPlay: false,
-        params: const YoutubePlayerParams(
-          showControls: true,
-          mute: false,
-          showFullscreenButton: true,
-          loop: false,
+      _controller = PodPlayerController(
+        playVideoFrom: PlayVideoFrom.youtube(
+          'https://www.youtube.com/watch?v=$videoId',
+        ),
+        podPlayerConfig: const PodPlayerConfig(
+          autoPlay: false,
+          isLooping: false,
         ),
       );
-
-      _controller.listen((event) {
-        _listener(event);
-      });
-
+      await _controller!.initialise();
       if (mounted) {
-        setState(() => _isPlayerReady = true);
+        setState(() => _isInitialized = true);
+        VideoService().trackVideoStarted(widget.video.id);
+        _controller!.addListener(_playerListener);
       }
     } catch (e) {
-      print('Player initialization error: $e');
-      if (mounted) {
-        setState(() => _hasError = true);
-      }
+      if (mounted) setState(() => _hasError = true);
     }
   }
 
-  void _listener(YoutubePlayerValue value) {
-    if (!mounted) return;
+  void _playerListener() {
+    if (!mounted || _controller == null) return;
+    final value = _controller!.videoPlayerValue;
+    if (value != null && value.isInitialized) {
+      final duration = value.duration;
+      final position = value.position;
+      final totalSeconds = duration.inSeconds;
+      final watchedSeconds = position.inSeconds;
+      if (totalSeconds > 0) {
+        if (watchedSeconds >= 0 &&
+            watchedSeconds % 5 == 0 &&
+            watchedSeconds != _lastProgressSyncSecond) {
+          _lastProgressSyncSecond = watchedSeconds;
+          VideoService().trackVideoProgress(
+            videoId: widget.video.id,
+            watchedSeconds: watchedSeconds,
+            totalDurationSeconds: totalSeconds,
+          );
+        }
 
-    if (!_hasTrackedStart && value.playerState == PlayerState.playing) {
-      VideoService().trackVideoStarted(widget.video.id);
-      _hasTrackedStart = true;
-    }
+        final progress = watchedSeconds / totalSeconds;
+        if (!_completionTracked && progress >= 0.8) {
+          _completionTracked = true;
+          final watchTime =
+              (DateTime.now().millisecondsSinceEpoch - _watchStartTime) ~/ 1000;
+          VideoService().trackVideoCompleted(widget.video.id, watchTime);
+        }
+      }
 
-    if (value.playerState == PlayerState.ended) {
-      final watchTime =
-          (DateTime.now().millisecondsSinceEpoch - _watchStartTime) ~/ 1000;
-      VideoService().trackVideoCompleted(widget.video.id, watchTime);
-      _showCompletionDialog();
+      if (duration.inSeconds > 0 &&
+          position.inSeconds >= duration.inSeconds - 1 &&
+          !_controller!.isVideoPlaying) {
+        final watchTime =
+            (DateTime.now().millisecondsSinceEpoch - _watchStartTime) ~/ 1000;
+        if (!_completionTracked) {
+          _completionTracked = true;
+          VideoService().trackVideoCompleted(widget.video.id, watchTime);
+        }
+        _controller!.removeListener(_playerListener);
+        _showCompletionDialog();
+      }
     }
   }
 
@@ -149,7 +159,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   @override
   void dispose() {
-    _controller.close();
+    final value = _controller?.videoPlayerValue;
+    if (value != null && value.isInitialized) {
+      VideoService().trackVideoProgress(
+        videoId: widget.video.id,
+        watchedSeconds: value.position.inSeconds,
+        totalDurationSeconds: value.duration.inSeconds,
+      );
+    }
+    _controller?.removeListener(_playerListener);
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -172,7 +191,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               const Icon(Icons.error_outline, color: Colors.white, size: 64),
               const SizedBox(height: 20),
               const Text(
-                'Video Unavailable',
+                'Cannot Play In-App',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -180,15 +199,39 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
-                  'This video cannot be played. It may be private or restricted.',
+                  'This video is restricted from in-app playback — it may be set to "Made for Kids" or have embedding disabled in YouTube Studio. Tap below to watch it in the YouTube app.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  style: TextStyle(color: Colors.white70),
                 ),
               ),
               const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  final url = Uri.parse(widget.video.youtubeUrl);
+                  if (await canLaunchUrl(url)) {
+                    await launchUrl(url, mode: LaunchMode.externalApplication);
+                  }
+                },
+                icon: const Icon(Icons.open_in_new, color: Colors.white),
+                label: const Text(
+                  'Open in YouTube',
+                  style: TextStyle(color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF0000),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context),
                 style: ElevatedButton.styleFrom(
@@ -226,7 +269,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       ),
       body: Column(
         children: [
-          YoutubePlayer(controller: _controller, aspectRatio: 16 / 9),
+          if (_isInitialized && _controller != null)
+            PodVideoPlayer(controller: _controller!)
+          else
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Container(
+                color: Colors.black,
+                child: const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF00BFA5)),
+                ),
+              ),
+            ),
           Expanded(
             child: Container(
               width: double.infinity,
@@ -272,7 +326,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFF00BFA5).withOpacity(0.2),
+                color: const Color(0xFF00BFA5).withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(

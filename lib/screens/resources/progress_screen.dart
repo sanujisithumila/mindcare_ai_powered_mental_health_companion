@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mindcare_ai_powered_mental_health_companion/models/video_model.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/video_service.dart';
 
 class ProgressScreen extends StatefulWidget {
@@ -10,12 +9,36 @@ class ProgressScreen extends StatefulWidget {
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  final Color primaryBlue = const Color(0xFF0E365E);
-  final Color accentGreen = const Color(0xFF00BFA5);
+  static const Color _primaryBlue = Color(0xFF0E365E);
+  static const Color _accentGreen = Color(0xFF00BFA5);
+  static const Color _midBlue = Color(0xFF0D4F6B);
 
   Map<String, dynamic> _stats = {};
-  List<VideoModel> _suggestions = [];
   bool _isLoading = true;
+
+  /// Milestone definitions: (label, requiredCount, icon)
+  static const List<_Milestone> _milestones = [
+    _Milestone('First Step', 1, Icons.emoji_events_rounded, Color(0xFF00BFA5)),
+    _Milestone(
+      'Getting Started',
+      3,
+      Icons.local_fire_department_rounded,
+      Color(0xFF26A69A),
+    ),
+    _Milestone(
+      'Halfway There',
+      5,
+      Icons.military_tech_rounded,
+      Color(0xFF1976D2),
+    ),
+    _Milestone('Almost Done', 8, Icons.stars_rounded, Color(0xFF7B1FA2)),
+    _Milestone(
+      'Master',
+      10,
+      Icons.workspace_premium_rounded,
+      Color(0xFFE65100),
+    ),
+  ];
 
   @override
   void initState() {
@@ -25,21 +48,22 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   Future<void> _loadData() async {
     final stats = await VideoService().getWatchStats();
-    final suggestions = await VideoService().getSuggestedVideos();
-
-    setState(() {
-      _stats = stats;
-      _suggestions = suggestions;
-      _isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _stats = stats;
+        _isLoading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final int watched = _stats['totalVideosWatched'] ?? 0;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF0F4F8),
       appBar: AppBar(
-        backgroundColor: primaryBlue,
+        backgroundColor: _primaryBlue,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -47,40 +71,49 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ),
         title: const Text(
           'Your Progress',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         ),
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: accentGreen))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildStatsCards(),
-                  const SizedBox(height: 30),
-                  _buildMotivationalMessage(),
-                  const SizedBox(height: 30),
-                  _buildSuggestedVideos(),
-                ],
+          ? const Center(child: CircularProgressIndicator(color: _accentGreen))
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              color: _accentGreen,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildStatsCards(),
+                    const SizedBox(height: 24),
+                    _buildJourneyBanner(watched),
+                    const SizedBox(height: 24),
+                    _buildMilestonesSection(watched),
+                    const SizedBox(height: 20),
+                  ],
+                ),
               ),
             ),
     );
   }
 
+  // ──────────────────────────────────────────────────────────────────────────
+  // Stats Cards (2 × 2)
+  // ──────────────────────────────────────────────────────────────────────────
   Widget _buildStatsCards() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Your Statistics',
           style: TextStyle(
-            fontSize: 22,
+            fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: primaryBlue,
+            color: _primaryBlue,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Row(
           children: [
             _buildStatCard(
@@ -94,7 +127,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               'Completed',
               '${_stats['totalCompleted'] ?? 0}',
               Icons.check_circle_outline,
-              accentGreen,
+              _accentGreen,
             ),
           ],
         ),
@@ -130,14 +163,28 @@ class _ProgressScreenState extends State<ProgressScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 28),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
             const SizedBox(height: 12),
             Text(
               value,
@@ -150,7 +197,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             const SizedBox(height: 4),
             Text(
               label,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
             ),
           ],
         ),
@@ -158,117 +205,263 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  Widget _buildMotivationalMessage() {
-    int watched = _stats['totalVideosWatched'] ?? 0;
-    String message = watched == 0
-        ? '🌟 Start your wellness journey today!'
-        : watched < 5
-        ? '💪 Great start! Keep going!'
-        : watched < 10
-        ? '🔥 You\'re on fire! Keep it up!'
-        : '🎯 Amazing progress! You\'re a wellness champion!';
+  // ──────────────────────────────────────────────────────────────────────────
+  // Journey Banner
+  // ──────────────────────────────────────────────────────────────────────────
+  Widget _buildJourneyBanner(int watched) {
+    final String title;
+    final String subtitle;
+
+    if (watched == 0) {
+      title = '🔥 Start your journey!';
+      subtitle = 'Watch your first video to begin your wellness path.';
+    } else if (watched < 3) {
+      title = '💪 Great start!';
+      subtitle = 'Keep going — you\'re building a healthy habit!';
+    } else if (watched < 8) {
+      title = '🚀 You\'re on a roll!';
+      subtitle = 'Watch more videos to unlock the next milestone.';
+    } else {
+      title = '🏆 Outstanding progress!';
+      subtitle = 'You\'re a true MindCare wellness champion!';
+    }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primaryBlue, const Color(0xFF4A90E2)],
+        gradient: const LinearGradient(
+          colors: [_primaryBlue, _midBlue, Color(0xFF00897B)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: primaryBlue.withValues(alpha: 0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: _primaryBlue.withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            message,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Keep practicing for better mental wellness',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.white.withValues(alpha: 0.9),
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSuggestedVideos() {
-    if (_suggestions.isEmpty) return const SizedBox();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Suggested for You',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: primaryBlue,
-          ),
-        ),
-        const SizedBox(height: 16),
-        ..._suggestions.map((video) => _buildSuggestionCard(video)).toList(),
-      ],
-    );
-  }
-
-  Widget _buildSuggestionCard(VideoModel video) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: accentGreen.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accentGreen.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          Icon(Icons.recommend, color: accentGreen, size: 32),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  video.title,
-                  style: TextStyle(
-                    fontSize: 14,
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: primaryBlue,
+                    color: Colors.white,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  '${(video.durationSeconds / 60).round()} min • ${video.category}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.88),
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
           ),
-          Icon(Icons.arrow_forward_ios, color: Colors.grey[400], size: 16),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.local_fire_department_rounded,
+              color: Colors.white,
+              size: 30,
+            ),
+          ),
         ],
       ),
     );
   }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Milestones
+  // ──────────────────────────────────────────────────────────────────────────
+  Widget _buildMilestonesSection(int watched) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Milestones',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: _primaryBlue,
+          ),
+        ),
+        const SizedBox(height: 14),
+        ..._milestones.asMap().entries.map((entry) {
+          final idx = entry.key;
+          final m = entry.value;
+          final isUnlocked = watched >= m.required;
+          final isNext =
+              !isUnlocked &&
+              (idx == 0 || watched >= _milestones[idx - 1].required);
+          return _buildMilestoneRow(
+            m,
+            isUnlocked,
+            isNext,
+            watched,
+            idx == _milestones.length - 1,
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildMilestoneRow(
+    _Milestone milestone,
+    bool isUnlocked,
+    bool isNext,
+    int watched,
+    bool isLast,
+  ) {
+    final progress = isUnlocked
+        ? 1.0
+        : isNext
+        ? (watched / milestone.required).clamp(0.0, 1.0)
+        : 0.0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+          border: isUnlocked
+              ? Border.all(color: milestone.color.withValues(alpha: 0.4), width: 1.5)
+              : isNext
+              ? Border.all(color: _accentGreen.withValues(alpha: 0.3))
+              : Border.all(color: Colors.grey.withValues(alpha: 0.15)),
+        ),
+        child: Row(
+          children: [
+            // Icon badge
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: isUnlocked
+                    ? milestone.color.withValues(alpha: 0.14)
+                    : Colors.grey.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Center(
+                child: isUnlocked
+                    ? Icon(milestone.icon, color: milestone.color, size: 28)
+                    : Icon(
+                        Icons.lock_outline_rounded,
+                        color: Colors.grey[400],
+                        size: 26,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            // Text + progress
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        milestone.label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isUnlocked ? _primaryBlue : Colors.grey[600],
+                        ),
+                      ),
+                      if (isUnlocked)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: milestone.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Unlocked',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: milestone.color,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          '${milestone.required} videos',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[500],
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        isUnlocked ? milestone.color : _accentGreen,
+                      ),
+                    ),
+                  ),
+                  if (!isUnlocked) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      isNext
+                          ? '$watched/${milestone.required} videos watched'
+                          : 'Complete previous milestone first',
+                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Data class
+// ──────────────────────────────────────────────────────────────────────────
+class _Milestone {
+  final String label;
+  final int required;
+  final IconData icon;
+  final Color color;
+  const _Milestone(this.label, this.required, this.icon, this.color);
 }

@@ -43,7 +43,9 @@ class _MainNavigationState extends State<MainNavigation> {
     final idx = context.read<NavController>().currentIndex;
     if (idx != _currentIndex) {
       setState(() {
-        if (idx == 1 && _currentIndex != 1) _chatbotRebuildCount++;
+        if (idx == 1 && _currentIndex != 1) {
+          _chatbotRebuildCount++;
+        }
         _currentIndex = idx;
       });
     }
@@ -97,10 +99,6 @@ class _MainNavigationState extends State<MainNavigation> {
   ];
 
   void _onTabTapped(int index) {
-    // Fresh chatbot instance each time the tab is tapped (replays the intro)
-    if (index == 1 && _currentIndex != 1) {
-      _chatbotRebuildCount++;
-    }
     context.read<NavController>().goTo(index);
     setState(() {
       _currentIndex = index;

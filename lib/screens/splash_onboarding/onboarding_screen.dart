@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/routes/routes.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 
@@ -16,19 +17,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final List<Map<String, String>> _slides = [
     {
+      "titleKey": "welcomeToMindCare",
+      "subtitleKey": "yourMentalHealthJourney",
       "title": "Welcome to MindCare",
-      "subtitle": "Your mental health journey starts here",
+      "subtitle": "Your Mental Wellness Journey Starts Here",
       "image": "assets/lottie/success.json",
     },
     {
-      "title": "Connect with Certified Professionals",
+      "titleKey": "connectWithProfessionals",
+      "subtitleKey": "scheduleOnlineMeetings",
+      "title": "Talk with MindCare AI",
+      "subtitle":
+          "Chat anytime with your personal AI companion for emotional support",
+      "image": "assets/lottie/chatbot.json",
+    },
+    {
+      "titleKey": "connectWithProfessionals",
+      "subtitleKey": "scheduleOnlineMeetings",
+      "title": "Connect with Certified counselor",
       "subtitle": "Schedule online meetings with our specialists anytime",
       "image": "assets/lottie/success.json",
     },
     {
+      "titleKey": "trackYourProgress",
+      "subtitleKey": "monitorYourGrowth",
       "title": "Track Your Progress",
       "subtitle": "Monitor your growth and mental wellness journey with us",
-      "image": "assets/lottie/success.json",
+      "image": "assets/lottie/meditation.json",
     },
   ];
 
@@ -82,6 +97,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildSlide(Map<String, String> slide) {
+    final l = AppLocalizations.of(context)!;
+    final titleKey = slide['titleKey'] ?? '';
+    final subtitleKey = slide['subtitleKey'] ?? '';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 25),
       child: Column(
@@ -90,11 +108,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Lottie.asset(slide["image"]!, height: 220, fit: BoxFit.contain),
           const SizedBox(height: 30),
           Text(
-            slide["title"]!,
+            titleKey == 'welcomeToMindCare'
+                ? 'Welcome to MindCare'
+                : titleKey == 'connectWithProfessionals'
+                ? l.connectWithProfessionals
+                : titleKey == 'trackYourProgress'
+                ? l.trackYourProgress
+                : titleKey == 'getStarted'
+                ? l.getStarted
+                : slide["title"]!,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 26,
+              fontSize: 24,
               color: Color(0xFF0E365E),
               fontWeight: FontWeight.bold,
               letterSpacing: 1.1,
@@ -105,9 +131,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5),
             child: Text(
-              slide["subtitle"]!,
+              subtitleKey == 'yourMentalHealthJourney'
+                  ? l.yourMentalHealthJourney
+                  : subtitleKey == 'scheduleOnlineMeetings'
+                  ? l.scheduleOnlineMeetings
+                  : subtitleKey == 'monitorYourGrowth'
+                  ? l.monitorYourGrowth
+                  : slide["subtitle"]!,
               style: const TextStyle(
-                fontSize: 15,
+                fontSize: 14,
                 color: Colors.black54,
                 height: 1.4,
               ),
@@ -141,18 +173,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildActionButtons() {
+    final l = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(40, 20, 40, 30),
       child: Column(
         children: [
           _buildButton(
-            text: "Create an Account",
+            text: l.register,
             onPressed: () => Navigator.pushNamed(context, AppRoutes.signup),
             isPrimary: true,
           ),
           const SizedBox(height: 16),
           _buildButton(
-            text: "Login to MindCare",
+            text: l.login,
             onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
             isPrimary: false,
           ),

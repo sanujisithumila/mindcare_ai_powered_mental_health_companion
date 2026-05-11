@@ -13,14 +13,13 @@ class AuthStateHandler extends StatelessWidget {
   Future<bool> _hasCompletedPreferences(String uid) async {
     try {
       final doc = await FirebaseFirestore.instance
-          .collection('users')
+          .collection('user_preferences')
           .doc(uid)
           .get();
-      if (!doc.exists) return false;
-      final data = doc.data();
-      return data != null && data.containsKey('wellnessPreferences');
+      return doc.exists;
     } catch (_) {
-      return true; // On error, don't block navigation
+      // Fail-safe for first-login flow: if check fails, show setup screen.
+      return false;
     }
   }
 

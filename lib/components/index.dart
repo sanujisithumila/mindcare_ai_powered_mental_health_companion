@@ -25,7 +25,6 @@ export 'auth/password_strength_indicator.dart';
 export 'home/action_cards.dart';
 export 'home/header_section.dart';
 export 'home/mood_selector.dart';
-export 'home/personalized_insight_card.dart';
 export 'home/quick_wellness_cards.dart';
 
 // ── Profile ───────────────────────────────────────────────────────────────────

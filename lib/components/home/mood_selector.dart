@@ -2,6 +2,7 @@
 import 'package:provider/provider.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/providers/mood_provider.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/facial_mood_service.dart';
 import '../tracking/weekly_trend_graph.dart';
 
 class MoodSelector extends StatefulWidget {
@@ -11,11 +12,16 @@ class MoodSelector extends StatefulWidget {
   State<MoodSelector> createState() => _MoodSelectorState();
 }
 
-class _MoodSelectorState extends State<MoodSelector> {
+class _MoodSelectorState extends State<MoodSelector>
+    with SingleTickerProviderStateMixin {
   double _moodRating = 3.0;
   int? _selectedEmojiIndex = 2;
   bool _showConfirmation = false;
   bool _showWeeklyTrend = false;
+  bool _isDetecting = false;
+
+  late final AnimationController _sparkleCtrl;
+  late final Animation<double> _sparkleAnim;
 
   final List<String> emojis = ['😢', '😞', '😐', '🙂', '😄'];
 
@@ -33,9 +39,56 @@ class _MoodSelectorState extends State<MoodSelector> {
   @override
   void initState() {
     super.initState();
+    _sparkleCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+    _sparkleAnim = Tween<double>(
+      begin: 0.55,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _sparkleCtrl, curve: Curves.easeInOut));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<MoodProvider>().loadTodayMood();
+      final provider = context.read<MoodProvider>();
+      provider.checkAndResetForNewDay();
+      provider.loadTodayMood();
     });
+  }
+
+  @override
+  void dispose() {
+    _sparkleCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Opens the front camera, runs ML Kit face detection, and if a face is
+  /// detected, directly triggers the same confirmation flow as manual entry.
+  Future<void> _runFacialDetection(bool isMoodConfirmed) async {
+    if (isMoodConfirmed || _isDetecting) return;
+    setState(() => _isDetecting = true);
+    try {
+      final result = await FacialMoodService().detect();
+      if (!mounted) return;
+      if (result == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No face detected. Please try again in good lighting.',
+            ),
+            backgroundColor: const Color(0xFFF2C94C),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+      // Mirror the same state update as tapping an emoji manually.
+      setState(() {
+        _selectedEmojiIndex = result.rating - 1;
+        _moodRating = result.rating.toDouble();
+        _showConfirmation = true;
+      });
+    } finally {
+      if (mounted) setState(() => _isDetecting = false);
+    }
   }
 
   Future<void> _confirmMood() async {
@@ -54,7 +107,7 @@ class _MoodSelectorState extends State<MoodSelector> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.moodSaved),
-          backgroundColor: const Color(0xFF009688),
+          backgroundColor: const Color(0xFFF2C94C),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -63,7 +116,7 @@ class _MoodSelectorState extends State<MoodSelector> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${AppLocalizations.of(context)!.moodSaveError}: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: const Color(0xFFF2C94C),
         ),
       );
     }
@@ -93,30 +146,79 @@ class _MoodSelectorState extends State<MoodSelector> {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           decoration: BoxDecoration(
-            color: const Color(0xFFF0FDFC),
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: const Color(0xFF00BFA5).withValues(alpha: 0.30),
-              width: 1.5,
+            gradient: const LinearGradient(
+              colors: [Color(0xFFF6FAFF), Color(0xFFEAF7F2)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: const Color(0xFFD6E3F0), width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF00BFA5).withValues(alpha: 0.08),
-                blurRadius: 15,
-                offset: const Offset(0, 5),
+                color: const Color(0xFF0E365E).withValues(alpha: 0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                localizations.rateYourMoodToday,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1A1C1E),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      localizations.rateYourMoodToday,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0E365E),
+                      ),
+                    ),
+                  ),
+                  // ── Facial mood detection sparkle icon ───────────────────
+                  if (!isMoodConfirmed)
+                    GestureDetector(
+                      onTap: () => _runFacialDetection(isMoodConfirmed),
+                      child: _isDetecting
+                          ? const SizedBox(
+                              width: 32,
+                              height: 32,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFF2C66F),
+                                ),
+                              ),
+                            )
+                          : AnimatedBuilder(
+                              animation: _sparkleAnim,
+                              builder: (_, __) => Opacity(
+                                opacity: _sparkleAnim.value,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        const Color(0xFFFFF0B3),
+                                        const Color(
+                                          0xFFF2C66F,
+                                        ).withValues(alpha: 0.0),
+                                      ],
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 20,
+                                    color: Color(0xFFF2C66F),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                ],
               ),
               const SizedBox(height: 4),
               isMoodConfirmed && _selectedEmojiIndex != null
@@ -125,14 +227,14 @@ class _MoodSelectorState extends State<MoodSelector> {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF009688),
+                        color: Color(0xFF3B597B),
                       ),
                     )
                   : Text(
                       localizations.tapEmojiToSetMood,
                       style: const TextStyle(
                         fontSize: 15,
-                        color: Colors.blueGrey,
+                        color: Color(0xFF5F728E),
                       ),
                     ),
               const SizedBox(height: 20),
@@ -185,12 +287,12 @@ class _MoodSelectorState extends State<MoodSelector> {
                     height: 56,
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0x1A009688)
+                          ? const Color(0x1AF2C66F)
                           : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFF009688)
+                            ? const Color(0xFFF2C66F)
                             : Colors.transparent,
                         width: 1.5,
                       ),
@@ -211,15 +313,17 @@ class _MoodSelectorState extends State<MoodSelector> {
                   Text(
                     labels[index],
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: isSelected
                           ? FontWeight.bold
                           : FontWeight.normal,
                       color: isSelected
-                          ? const Color(0xFF009688)
-                          : Colors.blueGrey,
+                          ? const Color(0xFF0E365E)
+                          : const Color(0xFF607D8B),
                     ),
                     textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.visible,
                   ),
                 ],
               ),
@@ -235,7 +339,7 @@ class _MoodSelectorState extends State<MoodSelector> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F9F8),
+        color: const Color(0xFFFFF4DA),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -247,7 +351,7 @@ class _MoodSelectorState extends State<MoodSelector> {
                   TextSpan(
                     text: '${localizations.confirm}: ',
                     style: const TextStyle(
-                      color: Color(0xFF00796B),
+                      color: Color(0xFF7A5C1E),
                       fontWeight: FontWeight.w500,
                       fontSize: 16,
                     ),
@@ -256,7 +360,7 @@ class _MoodSelectorState extends State<MoodSelector> {
                     text:
                         '${emojis[_selectedEmojiIndex!]} ${labels[_selectedEmojiIndex!]}?',
                     style: const TextStyle(
-                      color: Color(0xFF00796B),
+                      color: Color(0xFF7A5C1E),
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
@@ -281,7 +385,7 @@ class _MoodSelectorState extends State<MoodSelector> {
               onTap: _confirmMood,
               child: const CircleAvatar(
                 radius: 12,
-                backgroundColor: Color(0xFF009688),
+                backgroundColor: Color(0xFFF2C66F),
                 child: Icon(Icons.check, size: 14, color: Colors.white),
               ),
             ),
@@ -296,28 +400,30 @@ class _MoodSelectorState extends State<MoodSelector> {
     return GestureDetector(
       onTap: () => Navigator.pushNamed(context, '/write_journal'),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF4A90E2), Color(0xFF26A69A)],
+            colors: [Color(0xFF00BFA5), Color(0xFFF4C65D)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.menu_book_rounded,
-                color: Color(0xFF26A69A),
-                size: 24,
+                color: Color(0xFF7A5C1E),
+                size: 18,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,15 +433,14 @@ class _MoodSelectorState extends State<MoodSelector> {
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 15,
+                      fontSize: 13,
                     ),
                   ),
-                  const SizedBox(height: 2),
                   Text(
-                    localizations.completeToChatMindCare,
+                    localizations.quickJournalPrompt,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.95),
-                      fontSize: 13,
+                      fontSize: 11.2,
                     ),
                   ),
                 ],
@@ -344,7 +449,7 @@ class _MoodSelectorState extends State<MoodSelector> {
             Icon(
               Icons.arrow_forward,
               color: Colors.white.withValues(alpha: 0.9),
-              size: 22,
+              size: 18,
             ),
           ],
         ),
@@ -361,15 +466,15 @@ class _MoodSelectorState extends State<MoodSelector> {
         children: [
           Text(
             localizations.low,
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
+            style: const TextStyle(color: Color(0xFF5F728E), fontSize: 12),
           ),
           Text(
             localizations.medium,
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
+            style: const TextStyle(color: Color(0xFF5F728E), fontSize: 12),
           ),
           Text(
             localizations.high,
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
+            style: const TextStyle(color: Color(0xFF5F728E), fontSize: 12),
           ),
         ],
       ),
@@ -382,8 +487,8 @@ class _MoodSelectorState extends State<MoodSelector> {
       min: 1,
       max: 5,
       divisions: 4,
-      activeColor: const Color(0xFF00BFA5),
-      inactiveColor: const Color(0xFF0E365E),
+      activeColor: const Color(0xFFF2C66F),
+      inactiveColor: const Color(0xFFD4DDE7),
       onChanged: (val) => setState(() {
         _moodRating = val;
         _selectedEmojiIndex = val.toInt() - 1;
@@ -407,8 +512,8 @@ class _MoodSelectorState extends State<MoodSelector> {
                   ? FontWeight.bold
                   : FontWeight.normal,
               color: _selectedEmojiIndex == index
-                  ? const Color(0xFF009688)
-                  : Colors.grey,
+                  ? const Color(0xFF0E365E)
+                  : const Color(0xFF607D8B),
             ),
           ),
         ),
@@ -423,14 +528,14 @@ class _MoodSelectorState extends State<MoodSelector> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.show_chart, color: Color(0xFF00BFA5), size: 18),
+          const Icon(Icons.show_chart, color: Color(0xFFF2C66F), size: 18),
           const SizedBox(width: 6),
           Text(
             _showWeeklyTrend
                 ? localizations.hideWeeklyTrend
                 : localizations.viewWeeklyTrend,
             style: const TextStyle(
-              color: Color(0xFF00BFA5),
+              color: Color(0xFF7A5C1E),
               fontWeight: FontWeight.w600,
               fontSize: 14,
             ),
@@ -440,7 +545,7 @@ class _MoodSelectorState extends State<MoodSelector> {
             _showWeeklyTrend
                 ? Icons.keyboard_arrow_up
                 : Icons.keyboard_arrow_down,
-            color: const Color(0xFF00BFA5),
+            color: const Color(0xFFF2C66F),
             size: 18,
           ),
         ],

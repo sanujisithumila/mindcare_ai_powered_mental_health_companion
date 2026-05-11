@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/utils/validators.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,6 +13,8 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  AppLocalizations get l => AppLocalizations.of(context)!;
+
   final AuthService _authService = AuthService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
@@ -116,6 +119,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
@@ -144,12 +148,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Row(
-                      children: const [
-                        Icon(Icons.arrow_back, color: Colors.white),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.arrow_back, color: Colors.white),
+                        const SizedBox(width: 8),
                         Text(
-                          "Back",
-                          style: TextStyle(
+                          l.back,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w500,
@@ -201,6 +205,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _buildFormUI() {
+    final code = Localizations.localeOf(context).languageCode;
+    final headingSize = (code == 'si' || code == 'ta') ? 25.0 : 30.0;
     return Form(
       key: _formKey,
       child: Column(
@@ -208,17 +214,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         children: [
           const SizedBox(height: 25),
           Text(
-            _titleText.substring(0, _visibleLetters),
-            style: const TextStyle(
-              fontSize: 30,
+            l.forgotPasswordTitle,
+            style: TextStyle(
+              fontSize: headingSize,
               fontWeight: FontWeight.bold,
               color: Color(0xFF0E365E),
             ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          const Text(
-            "No worries! Enter your email address and we'll send you a link to reset your password.",
+          Text(
+            l.forgotPasswordSubtitle,
             style: TextStyle(fontSize: 15, color: Colors.black54, height: 1.5),
             textAlign: TextAlign.center,
           ),
@@ -245,7 +251,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               style: const TextStyle(color: Colors.black87),
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.email, color: Colors.black45),
-                hintText: "Email Address",
+                hintText: l.email,
                 hintStyle: const TextStyle(color: Colors.black38),
                 filled: true,
                 fillColor: Colors.black12.withValues(alpha: 0.03),
@@ -294,8 +300,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         strokeWidth: 2,
                       ),
                     )
-                  : const Text(
-                      "Send Reset Link",
+                    : Text(
+                      l.sendResetLink,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -309,15 +315,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text(
-                "Remember your password? ",
-                style: TextStyle(color: Color(0xFF0E365E)),
+              Text(
+                '${l.backToLogin} ',
+                style: const TextStyle(color: Color(0xFF0E365E)),
               ),
               GestureDetector(
                 onTap: () => Navigator.pop(context),
-                child: const Text(
-                  "Login",
-                  style: TextStyle(
+                child: Text(
+                  l.login,
+                  style: const TextStyle(
                     color: Color(0xFF00BFA5),
                     fontWeight: FontWeight.bold,
                   ),
@@ -351,8 +357,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 30),
 
-        const Text(
-          'Email Sent!',
+        Text(
+          l.emailSent,
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
@@ -364,7 +370,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            'We have sent a password reset link to:\n${_emailController.text}',
+            '${l.emailSent}\n${_emailController.text}',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.black54,
@@ -375,8 +381,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 24),
 
-        const Text(
-          'Check your inbox and click the link to reset your password.',
+        Text(
+          l.checkInbox,
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.black87, fontSize: 14),
         ),
@@ -386,8 +392,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           onPressed: () {
             setState(() => _emailSent = false);
           },
-          child: const Text(
-            "Didn't receive the email? Try again",
+          child: Text(
+            l.didntReceiveEmail,
             style: TextStyle(
               color: Color(0xFF00BFA5),
               fontWeight: FontWeight.w600,
@@ -410,8 +416,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               elevation: 5,
               shadowColor: Colors.black.withValues(alpha: 0.2),
             ),
-            child: const Text(
-              "Back to Login",
+            child: Text(
+              l.backToLogin,
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,

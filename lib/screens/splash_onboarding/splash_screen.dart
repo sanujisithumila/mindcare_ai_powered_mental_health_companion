@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/screens/auth/auth_state_handler.dart';
 
@@ -115,8 +116,12 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
+    final isIndic = lang == 'si' || lang == 'ta';
     final screenHeight = MediaQuery.of(context).size.height;
     return Scaffold(
+      backgroundColor: const Color(0xFF0E365E),
       body: Stack(
         children: [
           Container(
@@ -161,18 +166,19 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Logo replaced with MindCare_logo1-Photoroom.png
+                      // Splash logo
                       Image.asset(
-                        'assets/images/MindCare_logo1-Photoroom.png',
-                        width: 200,
-                        height: 200,
+                        'assets/images/App_Logo1.png',
+                        width: 214,
+                        height: 214,
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       // Letter-by-letter reveal
                       Text(
-                        _splashText.substring(0, _visibleLetters),
-                        style: const TextStyle(
-                          fontSize: 32,
+                        l.welcomeToMindCare,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: isIndic ? 27 : 32,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                         ),
@@ -180,10 +186,10 @@ class _SplashScreenState extends State<SplashScreen>
                       const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 30),
-                        child: const Text(
-                          "Your mental wellness journey starts here",
+                        child: Text(
+                          l.yourMentalHealthJourney,
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: isIndic ? 15.5 : 18,
                             color: Colors.white70,
                             fontWeight: FontWeight.w400,
                           ),

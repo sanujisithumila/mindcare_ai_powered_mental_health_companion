@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/data_privacy_service.dart';
@@ -18,6 +20,8 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
+  AppLocalizations get l => AppLocalizations.of(context)!;
+
   final AuthService _authService = AuthService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
@@ -136,6 +140,36 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
+  Future<bool> _emailAlreadyExists(String email) async {
+    // Primary check in Firebase Authentication.
+    try {
+      // ignore: deprecated_member_use
+      final methods = await FirebaseAuth.instance.fetchSignInMethodsForEmail(
+        email,
+      );
+      if (methods.isNotEmpty) return true;
+    } on FirebaseAuthException {
+      // Fall back to users collection check below.
+    }
+
+    // Fallback for projects where auth method lookup is restricted.
+    final emailLower = email.toLowerCase();
+    final doc = await FirebaseFirestore.instance
+        .collection('users')
+        .where('email', isEqualTo: emailLower)
+        .limit(1)
+        .get();
+
+    if (doc.docs.isNotEmpty) return true;
+
+    final originalCaseDoc = await FirebaseFirestore.instance
+        .collection('users')
+        .where('email', isEqualTo: email)
+        .limit(1)
+        .get();
+    return originalCaseDoc.docs.isNotEmpty;
+  }
+
   Future<void> _register() async {
     FocusScope.of(context).unfocus();
 
@@ -147,21 +181,18 @@ class _SignupScreenState extends State<SignupScreen> {
     }
 
     final fullName = _fullNameController.text.trim();
-    final email = _emailController.text.trim();
+    final email = _emailController.text.trim().toLowerCase();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text.trim();
 
-    // Step 1: Check if email is already registered
+    // Step 1: Check if email is already registered before showing consent
     setState(() => _isLoading = true);
     try {
-      // ignore: deprecated_member_use
-      final methods = await FirebaseAuth.instance.fetchSignInMethodsForEmail(
-        email,
-      );
       if (!mounted) return;
-      if (methods.isNotEmpty) {
+      final emailExists = await _emailAlreadyExists(email);
+      if (emailExists) {
         _showErrorSnackBar(
-          'An account with this email already exists. Please sign in instead.',
+          'This email is already registered. Please use another email.',
         );
         return;
       }
@@ -176,16 +207,10 @@ class _SignupScreenState extends State<SignupScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
 
-    // Step 2: Show consent dialog — returns Map<String, bool> on Accept, null on Cancel
-    final consents = await showDialog<Map<String, bool>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const DataConsentDialog(),
-    );
+    if (!mounted) return;
 
-    if (consents == null || !mounted) return; // user cancelled
-
-    // Step 3: Attempt signup — all errors are caught here, not swallowed inside dialog
+    // Step 2: Attempt signup first so duplicate-email errors are shown
+    // before consent is displayed.
     setState(() => _isLoading = true);
     try {
       final user = await _authService.signUp(
@@ -195,7 +220,18 @@ class _SignupScreenState extends State<SignupScreen> {
         password: password,
       );
 
-      if (user != null) {
+      if (user == null || !mounted) return;
+
+      // Step 3: Show consent dialog only after successful registration.
+      final consents = await showDialog<Map<String, bool>>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const DataConsentDialog(),
+      );
+
+      if (!mounted) return;
+
+      if (consents != null) {
         await DataPrivacyService().saveConsentRecord(
           userId: user.uid,
           consents: consents,
@@ -203,12 +239,17 @@ class _SignupScreenState extends State<SignupScreen> {
       }
 
       if (!mounted) return;
+
       _showSuccessSnackBar('Account created successfully! Please log in.');
       Navigator.pushReplacementNamed(context, '/login');
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       String errorMessage;
       switch (e.code) {
+        case 'email-already-in-use':
+          errorMessage =
+              'This email is already registered. Please use another email.';
+          break;
         case 'weak-password':
           errorMessage = 'Password must be at least 6 characters.';
           break;
@@ -280,21 +321,21 @@ class _SignupScreenState extends State<SignupScreen> {
                 Navigator.pushReplacementNamed(context, '/login');
               }
             },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.arrow_back, color: Colors.white),
-                SizedBox(width: 8),
-                Text(
-                  "Back",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.arrow_back, color: Colors.white),
+                        const SizedBox(width: 8),
+                        Text(
+                          AppLocalizations.of(context)!.back,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
           ),
         ),
       ),
@@ -360,10 +401,12 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   Widget _buildTitle() {
+    final code = Localizations.localeOf(context).languageCode;
+    final headingSize = (code == 'si' || code == 'ta') ? 27.0 : 32.0;
     return Text(
-      _titleText.substring(0, _visibleLetters),
-      style: const TextStyle(
-        fontSize: 32,
+      AppLocalizations.of(context)!.getStarted,
+      style: TextStyle(
+        fontSize: headingSize,
         fontWeight: FontWeight.bold,
         color: Color(0xFF0E365E),
       ),
@@ -374,13 +417,13 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildFullNameField() {
     return _buildInputFieldContainer(
       child: _buildInputField(
-        hint: "Full Name",
+        hint: l.fullName,
         icon: Icons.person,
         controller: _fullNameController,
         validator: (value) {
           final trimmed = value?.trim();
           if (trimmed == null || trimmed.isEmpty) {
-            return 'Full name is required';
+            return l.fullName;
           }
           return Validators.validateFullName(trimmed);
         },
@@ -395,7 +438,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildEmailField() {
     return _buildInputFieldContainer(
       child: _buildInputField(
-        hint: "Email Address",
+        hint: l.email,
         icon: Icons.email,
         controller: _emailController,
         validator: (value) => Validators.validateEmail(value?.trim()),
@@ -408,7 +451,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildPhoneField() {
     return _buildInputFieldContainer(
       child: _buildInputField(
-        hint: "Phone Number",
+        hint: l.phoneNumber,
         icon: Icons.phone,
         controller: _phoneController,
         validator: (value) => Validators.validatePhone(value?.trim()),
@@ -424,7 +467,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildPasswordField() {
     return _buildInputFieldContainer(
       child: _buildInputField(
-        hint: "Password",
+        hint: l.password,
         icon: Icons.lock,
         isPassword: true,
         obscure: _obscurePassword,
@@ -440,7 +483,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildConfirmPasswordField() {
     return _buildInputFieldContainer(
       child: _buildInputField(
-        hint: "Confirm Password",
+        hint: l.confirmPassword,
         icon: Icons.lock,
         isPassword: true,
         obscure: _obscureConfirm,
@@ -471,9 +514,9 @@ class _SignupScreenState extends State<SignupScreen> {
               text: TextSpan(
                 style: const TextStyle(color: Colors.black54, fontSize: 14),
                 children: [
-                  const TextSpan(text: 'I agree to the '),
+                  TextSpan(text: '${l.agreeToTerms} '),
                   TextSpan(
-                    text: 'Terms & Conditions',
+                    text: l.termsAndConditions,
                     style: const TextStyle(
                       color: Color(0xFF00BFA5),
                       fontWeight: FontWeight.bold,
@@ -482,9 +525,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       ..onTap = () =>
                           Navigator.pushNamed(context, '/terms_conditions'),
                   ),
-                  const TextSpan(text: ' and '),
+                  TextSpan(text: ' ${l.and} '),
                   TextSpan(
-                    text: 'Privacy Policy',
+                    text: l.privacyPolicy,
                     style: const TextStyle(
                       color: Color(0xFF00BFA5),
                       fontWeight: FontWeight.bold,
@@ -528,7 +571,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               )
             : Text(
-                "Register",
+                l.register,
                 style: TextStyle(
                   color: _agreedToTerms ? Colors.white : Colors.black54,
                   fontSize: 18,
@@ -542,15 +585,15 @@ class _SignupScreenState extends State<SignupScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Text(
-          "Already have an account? ",
-          style: TextStyle(color: Colors.black54),
+        Text(
+          '${l.alreadyHaveAccount} ',
+          style: const TextStyle(color: Colors.black54),
         ),
         GestureDetector(
           onTap: () => Navigator.pushReplacementNamed(context, '/login'),
-          child: const Text(
-            "Login",
-            style: TextStyle(
+          child: Text(
+            l.login,
+            style: const TextStyle(
               color: Color(0xFF00BFA5),
               fontWeight: FontWeight.bold,
             ),

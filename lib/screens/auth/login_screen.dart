@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/auth_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/utils/validators.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/audio_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/session_service.dart';
 
@@ -16,6 +18,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
+  String get _titleText => AppLocalizations.of(context)!.welcomeBack;
+
   final AuthService _authService = AuthService();
   final SessionService _sessionService = SessionService();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -29,8 +33,6 @@ class _LoginScreenState extends State<LoginScreen>
   bool _rememberMe = false;
   bool _isLoading = false;
 
-  // Letter-by-letter for "Welcome Back"
-  final String _titleText = "Welcome Back";
   int _visibleLetters = 0;
   Timer? _letterTimer;
 
@@ -39,7 +41,11 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _loadRememberedCredentials();
     AudioService().stop();
-    _startTitleAnimation();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _startTitleAnimation();
+      }
+    });
   }
 
   void _startTitleAnimation() {
@@ -125,6 +131,43 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  double _headingSizeForLocale() {
+    final code = Localizations.localeOf(context).languageCode;
+    return (code == 'si' || code == 'ta') ? 27 : 32;
+  }
+
+  /// Navigates to wellness preferences on first login, or to main if already set.
+  Future<void> _navigateAfterLogin() async {
+    if (!mounted) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Navigator.pushReplacementNamed(context, '/main');
+      return;
+    }
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('user_preferences')
+          .doc(uid)
+          .get();
+      if (!mounted) return;
+      if (!doc.exists) {
+        Navigator.pushReplacementNamed(context, '/wellness_preferences');
+      } else {
+        Navigator.pushReplacementNamed(context, '/main');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/main');
+    }
+  }
+
   Future<void> _login() async {
     FocusScope.of(context).unfocus();
 
@@ -146,18 +189,22 @@ class _LoginScreenState extends State<LoginScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
-            children: const [
+            children: [
               Icon(Icons.self_improvement, color: Colors.white, size: 24),
-              SizedBox(width: 12),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  "Welcome back! Take a deep breath... You're doing great 🌿",
-                  style: TextStyle(fontSize: 15),
+                  _t(
+                    "Welcome back! Take a deep breath... You're doing great.",
+                    'නැවත සාදරයෙන් පිළිගනිමු. ගැඹුරු හුස්මක් ගන්න... ඔබ හොඳින් කරගෙන යනවා.',
+                    'மீண்டும் வரவேற்கிறோம். ஆழமாக மூச்சை இழுக்கவும்... நீங்கள் நன்றாக செய்கிறீர்கள்.',
+                  ),
+                  style: const TextStyle(fontSize: 13),
                 ),
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF0E365E),
+          backgroundColor: const Color(0xFFF4A261),
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -165,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ),
       );
-      Navigator.pushReplacementNamed(context, '/main');
+      await _navigateAfterLogin();
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -211,18 +258,22 @@ class _LoginScreenState extends State<LoginScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
-              children: const [
+              children: [
                 Icon(Icons.spa, color: Colors.white, size: 24),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "Welcome! Let's start your wellness journey today",
-                    style: TextStyle(fontSize: 15),
+                    _t(
+                      "Welcome! Let's start your wellness journey today.",
+                      'සාදරයෙන් පිළිගනිමු! අදම ඔබේ සුවතා ගමන ආරම්භ කරමු.',
+                      'வரவேற்கிறோம்! இன்று உங்கள் நலன் பயணத்தை தொடங்கலாம்.',
+                    ),
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF0E365E),
+            backgroundColor: const Color(0xFFF4A261),
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -230,7 +281,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/main');
+        await _navigateAfterLogin();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -304,18 +355,22 @@ class _LoginScreenState extends State<LoginScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
-              children: const [
+              children: [
                 Icon(Icons.favorite, color: Colors.white, size: 24),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    "You're here! Remember: your mental health matters",
-                    style: TextStyle(fontSize: 15),
+                    _t(
+                      "You're here! Remember: your mental health matters.",
+                      'ඔබ මෙහි සිටී! මතක තබා ගන්න: ඔබේ මානසික සෞඛ්‍ය වැදගත්.',
+                      'நீங்கள் இங்கே இருக்கிறீர்கள்! நினைவில் கொள்ளுங்கள்: உங்கள் மனநலம் முக்கியம்.',
+                    ),
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF0E365E),
+            backgroundColor: const Color(0xFFF4A261),
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -323,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/main');
+        await _navigateAfterLogin();
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -383,6 +438,8 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final headingSize = _headingSizeForLocale();
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
@@ -411,12 +468,12 @@ class _LoginScreenState extends State<LoginScreen>
                   child: GestureDetector(
                     onTap: () => Navigator.pushNamed(context, '/onboarding'),
                     child: Row(
-                      children: const [
-                        Icon(Icons.arrow_back, color: Colors.white),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.arrow_back, color: Colors.white),
+                        const SizedBox(width: 8),
                         Text(
-                          "Back",
-                          style: TextStyle(
+                          l.back,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w500,
@@ -463,9 +520,9 @@ class _LoginScreenState extends State<LoginScreen>
                         children: [
                           const SizedBox(height: 25),
                           Text(
-                            _titleText.substring(0, _visibleLetters),
-                            style: const TextStyle(
-                              fontSize: 32,
+                            l.welcomeBack,
+                            style: TextStyle(
+                              fontSize: headingSize,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0E365E),
                             ),
@@ -487,7 +544,7 @@ class _LoginScreenState extends State<LoginScreen>
                               ],
                             ),
                             child: _buildInputField(
-                              "Email Address",
+                              l.email,
                               Icons.email,
                               false,
                               controller: emailController,
@@ -512,7 +569,7 @@ class _LoginScreenState extends State<LoginScreen>
                               ],
                             ),
                             child: _buildInputField(
-                              "Password",
+                              l.password,
                               Icons.lock,
                               true,
                               obscure: _obscurePassword,
@@ -527,22 +584,29 @@ class _LoginScreenState extends State<LoginScreen>
                           const SizedBox(height: 10),
 
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  Checkbox(
-                                    value: _rememberMe,
-                                    activeColor: const Color(0xFF00BFA5),
-                                    onChanged: (value) => setState(
-                                      () => _rememberMe = value ?? false,
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Checkbox(
+                                      value: _rememberMe,
+                                      activeColor: const Color(0xFF00BFA5),
+                                      onChanged: (value) => setState(
+                                        () => _rememberMe = value ?? false,
+                                      ),
                                     ),
-                                  ),
-                                  const Text(
-                                    "Remember Me",
-                                    style: TextStyle(color: Color(0xFF00BFA5)),
-                                  ),
-                                ],
+                                    Flexible(
+                                      child: Text(
+                                        l.rememberMe,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF00BFA5),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               GestureDetector(
                                 onTap: () {
@@ -551,9 +615,11 @@ class _LoginScreenState extends State<LoginScreen>
                                     '/forgot_password',
                                   );
                                 },
-                                child: const Text(
-                                  "Forgot Password?",
-                                  style: TextStyle(
+                                child: Text(
+                                  l.forgotPassword,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     color: Color(0xFF0E365E),
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -587,9 +653,9 @@ class _LoginScreenState extends State<LoginScreen>
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Text(
-                                      "Login",
-                                      style: TextStyle(
+                                  : Text(
+                                      l.login,
+                                      style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 18,
                                       ),
@@ -597,10 +663,10 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
                           const SizedBox(height: 22),
-                          const Center(
+                          Center(
                             child: Text(
-                              "Or sign in with",
-                              style: TextStyle(
+                              l.orSignInWith,
+                              style: const TextStyle(
                                 color: Colors.black54,
                                 fontSize: 14,
                               ),
@@ -630,11 +696,14 @@ class _LoginScreenState extends State<LoginScreen>
                                 "assets/icons/google.png",
                                 height: 24,
                               ),
-                              label: const Text(
-                                "Sign in with Google",
-                                style: TextStyle(
-                                  color: Color(0xFF0E365E),
-                                  fontSize: 16,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l.signInWithGoogle,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0E365E),
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
                             ),
@@ -662,30 +731,36 @@ class _LoginScreenState extends State<LoginScreen>
                                 "assets/icons/facebook.png",
                                 height: 24,
                               ),
-                              label: const Text(
-                                "Sign in with Facebook",
-                                style: TextStyle(
-                                  color: Color(0xFF0E365E),
-                                  fontSize: 16,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l.signInWithFacebook,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0E365E),
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 24),
 
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              const Text(
-                                "New here? ",
-                                style: TextStyle(color: Color(0xFF0E365E)),
+                              Text(
+                                '${l.newHere} ',
+                                style: const TextStyle(
+                                  color: Color(0xFF0E365E),
+                                ),
                               ),
                               GestureDetector(
                                 onTap: () =>
                                     Navigator.pushNamed(context, '/signup'),
-                                child: const Text(
-                                  "Register",
-                                  style: TextStyle(
+                                child: Text(
+                                  l.register,
+                                  style: const TextStyle(
                                     color: Color(0xFF00BFA5),
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -695,17 +770,18 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 20),
 
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               GestureDetector(
                                 onTap: () => Navigator.pushNamed(
                                   context,
                                   '/terms_conditions',
                                 ),
-                                child: const Text(
-                                  "Terms & Conditions",
-                                  style: TextStyle(
+                                child: Text(
+                                  l.termsAndConditions,
+                                  style: const TextStyle(
                                     color: Color(0xFF0E365E),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
@@ -724,9 +800,9 @@ class _LoginScreenState extends State<LoginScreen>
                                   context,
                                   '/privacy_policy',
                                 ),
-                                child: const Text(
-                                  "Privacy Policy",
-                                  style: TextStyle(
+                                child: Text(
+                                  l.privacyPolicy,
+                                  style: const TextStyle(
                                     color: Color(0xFF0E365E),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,

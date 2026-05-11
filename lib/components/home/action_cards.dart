@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/shared/mascot_video_avatar.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 
 /// ActionCards renders "Talk to MindCare" and "Write Journal" side by side.
@@ -30,14 +31,14 @@ class ActionCards extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF3A7BD5), Color(0xFF26A69A)],
+            colors: [Color(0xFFF2C66F), Color(0xFFF5D989)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF4A90E2).withValues(alpha: 0.22),
+              color: const Color(0xFFE8C170).withValues(alpha: 0.22),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
@@ -57,8 +58,8 @@ class ActionCards extends StatelessWidget {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Image.asset('assets/images/App_Logo.png'),
+                padding: const EdgeInsets.all(3),
+                child: const MascotVideoAvatar(size: 38),
               ),
             ),
             const SizedBox(width: 10),
@@ -69,7 +70,7 @@ class ActionCards extends StatelessWidget {
                   Text(
                     localizations.talkToMindCare,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Color(0xFF5D4A1F),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.1,
@@ -78,12 +79,46 @@ class ActionCards extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    "Tap to talk 💙",
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.80),
-                      fontSize: 11,
-                    ),
+                  Row(
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.84, end: 1.0),
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeInOut,
+                        builder: (context, value, child) {
+                          return Transform.scale(scale: value, child: child);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'TALK',
+                            style: TextStyle(
+                              color: Color(0xFF5D4A1F),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        "Tap to talk",
+                        style: TextStyle(
+                          color: const Color(
+                            0xFF5D4A1F,
+                          ).withValues(alpha: 0.80),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -104,14 +139,14 @@ class ActionCards extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFFD4A017), Color(0xFFF5C518)],
+            colors: [Color(0xFFE9B85F), Color(0xFFF7DD9A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFD4A017).withValues(alpha: 0.28),
+              color: const Color(0xFFE2BB71).withValues(alpha: 0.28),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
@@ -132,7 +167,7 @@ class ActionCards extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.edit_note_rounded,
-                color: Colors.white,
+                color: Color(0xFF5D4A1F),
                 size: 22,
               ),
             ),
@@ -144,7 +179,7 @@ class ActionCards extends StatelessWidget {
                   const Text(
                     'Write Journal',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: Color(0xFF5D4A1F),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.1,
@@ -156,7 +191,7 @@ class ActionCards extends StatelessWidget {
                   Text(
                     "Express yourself ✍️",
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: const Color(0xFF5D4A1F).withValues(alpha: 0.85),
                       fontSize: 11,
                     ),
                   ),

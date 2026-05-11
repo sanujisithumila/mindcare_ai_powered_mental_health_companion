@@ -1,49 +1,85 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/shared/mascot_video_avatar.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
-import '../../providers/user_provider.dart';
-import '../../providers/mood_provider.dart';
 
-class HeaderSection extends StatelessWidget {
+import '../../providers/mood_provider.dart';
+import '../../providers/nav_controller.dart';
+import '../../providers/user_provider.dart';
+import '../../utils/localized_entities.dart';
+
+class HeaderSection extends StatefulWidget {
   final String displayedMotivation;
 
   const HeaderSection({super.key, required this.displayedMotivation});
 
-  String _getGreeting(BuildContext context) {
-    final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) return 'Good Morning,';
-    if (hour >= 12 && hour < 17) return 'Good Afternoon,';
-    if (hour >= 17 && hour < 21) return 'Good Evening,';
-    return 'Good Evening,';
+  @override
+  State<HeaderSection> createState() => _HeaderSectionState();
+}
+
+class _HeaderSectionState extends State<HeaderSection>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _botPulseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _botPulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+      lowerBound: 0.95,
+      upperBound: 1.05,
+    )..repeat(reverse: true);
   }
 
-  String _getReflectionLabel(BuildContext context) {
+  @override
+  void dispose() {
+    _botPulseCtrl.dispose();
+    super.dispose();
+  }
+
+  String _getGreeting(AppLocalizations l) {
     final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) return 'Morning Reflection';
-    if (hour >= 12 && hour < 17) return 'Afternoon Reflection';
-    if (hour >= 17 && hour < 21) return 'Evening Reflection';
-    return 'Night Reflection';
+    if (hour >= 6 && hour < 12) return '${l.goodMorning},';
+    if (hour >= 12 && hour < 15) return '${l.goodAfternoon},';
+    if (hour >= 15 && hour < 18) return '${l.goodEvening},';
+    return '${l.goodNight},';
+  }
+
+  String _getReflectionLabel(AppLocalizations l) {
+    final hour = DateTime.now().hour;
+    if (hour >= 6 && hour < 12) return l.morningReflection;
+    if (hour >= 12 && hour < 15) return l.afternoonReflection;
+    if (hour >= 15 && hour < 18) return l.eveningReflection;
+    return l.nightReflection;
   }
 
   String _getReflectionEmoji() {
     final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 12) return '🌅';
-    if (hour >= 12 && hour < 17) return '☀️';
-    if (hour >= 17 && hour < 21) return '🌇';
+    if (hour >= 6 && hour < 12) return '🌅';
+    if (hour >= 12 && hour < 15) return '☀️';
+    if (hour >= 15 && hour < 18) return '🌇';
     return '🌙';
   }
 
-  void _showCrisisHelp(BuildContext context) {
-    showDialog(context: context, builder: (context) => _CrisisHelpDialog());
+  _MoodStatus _computeMoodStatus(MoodProvider moodProvider) {
+    final mood = moodProvider.todayMood;
+    if (mood == null) return _MoodStatus.noData;
+    if (mood.rating >= 4) return _MoodStatus.improving;
+    if (mood.rating <= 2) return _MoodStatus.declining;
+    return _MoodStatus.stable;
   }
 
-  _MoodStatus _resolveMoodStatus(MoodProvider provider) {
-    final today = provider.todayMood;
-    if (today == null) return _MoodStatus.noData;
-    if (today.rating >= 4) return _MoodStatus.improving;
-    if (today.rating <= 2) return _MoodStatus.declining;
-    return _MoodStatus.stable;
+  void _showCrisisHelp(BuildContext context) {
+    showDialog(context: context, builder: (_) => const _CrisisHelpDialog());
+  }
+
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
   }
 
   @override
@@ -52,13 +88,12 @@ class HeaderSection extends StatelessWidget {
 
     return Consumer2<UserProvider, MoodProvider>(
       builder: (context, userProvider, moodProvider, child) {
-        final user = userProvider.user;
-        final firstName = (user != null && user.fullName.isNotEmpty)
-            ? user.fullName.split(' ').first
-            : (userProvider.isLoading ? '...' : '');
-
-        // Dynamic mood status from provider
-        final _MoodStatus status = _resolveMoodStatus(moodProvider);
+        final name = userProvider.user?.fullName ?? localizations.friend;
+        final localizedName = localizePersonName(context, name);
+        final firstName = localizedName.trim().isEmpty
+            ? localizations.friend
+            : localizedName.trim().split(' ').first;
+        final status = _computeMoodStatus(moodProvider);
 
         return Container(
           width: double.infinity,
@@ -70,57 +105,102 @@ class HeaderSection extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(40),
-              bottomRight: Radius.circular(40),
+              bottomLeft: Radius.circular(28),
+              bottomRight: Radius.circular(28),
             ),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 5),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
+                  Expanded(
                     child: Text(
-                      "${_getGreeting(context)}\n$firstName",
+                      '${_getGreeting(localizations)}\n$firstName',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/notification_center'),
-                    child: Transform.translate(
-                      offset: const Offset(0, -12),
-                      child: const Icon(
-                        Icons.notifications_none,
-                        color: Colors.white,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            '/notification_center',
+                          ),
+                          child: const Icon(
+                            Icons.notifications_none,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 14),
+                      GestureDetector(
+                        onTap: () => context.read<NavController>().goChatbot(),
+                        child: ScaleTransition(
+                          scale: _botPulseCtrl,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.20),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: const MascotVideoAvatar(size: 32),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.28),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Text(
+                                  'TALK',
+                                  style: TextStyle(
+                                    color: Color(0xFF0E365E),
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(status.icon, color: status.color, size: 18),
                   const SizedBox(width: 6),
                   RichText(
                     text: TextSpan(
-                      text: 'Mood: ',
+                      text: _t(context, 'Mood: ', 'මනෝභාවය: ', 'மனநிலை: '),
                       style: TextStyle(color: status.color, fontSize: 13),
                       children: [
                         TextSpan(
-                          text: status.label,
+                          text: status.label(context),
                           style: TextStyle(
                             color: status.color,
                             fontWeight: FontWeight.bold,
@@ -132,7 +212,6 @@ class HeaderSection extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 18),
-
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -153,10 +232,10 @@ class HeaderSection extends StatelessWidget {
                       child: const Icon(
                         Icons.lightbulb_outline,
                         color: Colors.white,
-                        size: 18,
+                        size: 15,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,10 +249,10 @@ class HeaderSection extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            displayedMotivation,
+                            widget.displayedMotivation,
                             style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 15,
+                              color: Color(0xFFE6FAF6),
+                              fontSize: 14,
                               fontStyle: FontStyle.italic,
                             ),
                           ),
@@ -184,7 +263,6 @@ class HeaderSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -196,7 +274,7 @@ class HeaderSection extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _getReflectionLabel(context),
+                        _getReflectionLabel(localizations),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -209,8 +287,8 @@ class HeaderSection extends StatelessWidget {
                     onTap: () => _showCrisisHelp(context),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: 8,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEF5350).withValues(alpha: 0.2),
@@ -219,13 +297,13 @@ class HeaderSection extends StatelessWidget {
                           color: const Color(0xFFEF5350).withValues(alpha: 0.5),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Text(
-                            'Crisis Help',
+                            localizations.crisisHelp,
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 10,
+                              fontSize: 9,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -250,15 +328,52 @@ class HeaderSection extends StatelessWidget {
 }
 
 class _CrisisHelpDialog extends StatelessWidget {
-  static const _helplines = [
-    _Helpline('Sumithrayo (Sri Lanka)', '1926', 'tel:1926'),
-    _Helpline('Mental Health Hotline', '+94 11 2696666', 'tel:+94112696666'),
-    _Helpline('Shanthi Maargam', '1333', 'tel:1333'),
-    _Helpline('Emergency Services', '119', 'tel:119'),
-  ];
+  const _CrisisHelpDialog();
+
+  String _normalizePhoneNumber(String raw) {
+    var value = raw.trim();
+    if (value.startsWith('tel:')) {
+      value = value.substring(4);
+    }
+    return value.replaceAll(RegExp(r'[^0-9+]'), '');
+  }
+
+  Future<void> _call(BuildContext context, _Helpline h) async {
+    final number = _normalizePhoneNumber(h.uri);
+    final uri = Uri(scheme: 'tel', path: number);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open dialer for $number'),
+            backgroundColor: const Color(0xFFF2C94C),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open dialer for $number'),
+          backgroundColor: const Color(0xFFF2C94C),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final helplines = [
+      _Helpline(l.nationalMentalHealthHelpline, '1926', 'tel:1926'),
+      _Helpline(l.cccMentalHealthHelpline, '1333', 'tel:1333'),
+      _Helpline('Sumithrayo', '0112682535', 'tel:0112682535'),
+    ];
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
@@ -282,9 +397,9 @@ class _CrisisHelpDialog extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Crisis Help',
+                    l.crisisHelp,
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -301,12 +416,12 @@ class _CrisisHelpDialog extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              "You're not alone. Reach out to a helpline below:",
+            Text(
+              l.youAreNotAloneReachOut,
               style: TextStyle(color: Colors.grey, fontSize: 13),
             ),
             const SizedBox(height: 16),
-            ..._helplines.map((h) => _buildHelplinesRow(h)),
+            ...helplines.map((h) => _buildHelplinesRow(context, h)),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -321,8 +436,8 @@ class _CrisisHelpDialog extends StatelessWidget {
                   ),
                   elevation: 0,
                 ),
-                child: const Text(
-                  "I'm OK",
+                child: Text(
+                  l.imOkay,
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -333,15 +448,12 @@ class _CrisisHelpDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildHelplinesRow(_Helpline h) {
+  Widget _buildHelplinesRow(BuildContext context, _Helpline h) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () async {
-          final uri = Uri.parse(h.uri);
-          if (await canLaunchUrl(uri)) launchUrl(uri);
-        },
+        onTap: () => _call(context, h),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
@@ -351,10 +463,13 @@ class _CrisisHelpDialog extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.phone_rounded,
-                color: Color(0xFFEF5350),
-                size: 18,
+              GestureDetector(
+                onTap: () => _call(context, h),
+                child: const Icon(
+                  Icons.phone_rounded,
+                  color: Color(0xFFEF5350),
+                  size: 18,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -380,7 +495,6 @@ class _CrisisHelpDialog extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
             ],
           ),
         ),
@@ -428,16 +542,38 @@ enum _MoodStatus {
     }
   }
 
-  String get label {
+  String label(BuildContext context) {
     switch (this) {
       case _MoodStatus.improving:
-        return 'Improving';
+        return _translate(
+          context,
+          'Improving',
+          'වැඩිදියුණු වෙමින්',
+          'மேம்படுகிறது',
+        );
       case _MoodStatus.declining:
-        return 'Needs care';
+        return _translate(
+          context,
+          'Needs care',
+          'සැලකිලිමත් වීම අවශ්‍යයි',
+          'கவனம் தேவை',
+        );
       case _MoodStatus.stable:
-        return 'Stable';
+        return _translate(context, 'Stable', 'ස්ථාවරයි', 'நிலையானது');
       case _MoodStatus.noData:
-        return 'Log mood';
+        return _translate(context, 'Log mood', 'සටහන් කරන්න', 'பதிவு செய்');
     }
+  }
+
+  static String _translate(
+    BuildContext context,
+    String en,
+    String si,
+    String ta,
+  ) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
   }
 }

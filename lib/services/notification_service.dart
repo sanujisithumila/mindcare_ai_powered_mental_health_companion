@@ -67,9 +67,7 @@ class NotificationService {
     debugPrint('FCM permission: ${settings.authorizationStatus}');
 
     // Local notification setup
-    const androidInit = AndroidInitializationSettings(
-      '@drawable/ic_notification',
-    );
+    const androidInit = AndroidInitializationSettings('app_logo_notification');
     const iosInit = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -129,6 +127,9 @@ class NotificationService {
 
     // In-app notification loop (Firestore only) while app is running.
     await startInAppNotificationLoop();
+
+    // Recover missed event follow-ups from user_events.
+    await processPendingEventFollowUps();
   }
 
   void _onNotificationTap(NotificationResponse response) {
@@ -164,19 +165,20 @@ class NotificationService {
     final n = message.notification;
     if (n == null) return;
 
+    // If the push carries a target uid, only store it for the matching user.
+    // This prevents cross-user notification pollution on shared devices.
+    final pushTargetUid = message.data['uid'] as String?;
+    if (pushTargetUid != null && pushTargetUid.isNotEmpty && pushTargetUid != _uid) {
+      debugPrint('Skipping push for uid=$pushTargetUid (current uid=$_uid)');
+      return;
+    }
+
     await _local.show(
       message.hashCode,
       n.title,
       n.body,
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(n.body ?? ''),
         iOS: const DarwinNotificationDetails(),
       ),
       payload: message.data['route'],
@@ -208,6 +210,8 @@ class NotificationService {
   Future<void> _generateInAppReminder({bool force = false}) async {
     if (_uid == null) return;
 
+    await processPendingEventFollowUps();
+
     final now = DateTime.now();
     if (!force &&
         _lastInAppGeneratedAt != null &&
@@ -237,68 +241,45 @@ class NotificationService {
 
     // Time-slot buckets
     final hour = now.hour;
-    final isMorning = hour >= 5 && hour < 12;
-    final isAfternoon = hour >= 12 && hour < 17;
-    final isEvening = hour >= 17 && hour < 21;
+    final isMorning = hour >= 6 && hour < 12;
+    final isAfternoon = hour >= 12 && hour < 15;
+    final isEvening = hour >= 15 && hour < 18;
+    final isNight = hour >= 18 || hour < 6;
     // Night: 21–5 (default)
 
     final candidates = <Map<String, String>>[
-      if (isMorning) ...[
+      if (isMorning)
         {
           'title': 'Good morning$greeting ☀️',
           'body':
-              'How are you starting today? A quick mood check-in only takes a moment.',
+              'Want to chat with MindCare AI about how your day is starting? I\'m here to listen.',
           'type': 'morning_greeting',
+          'route': '/chatbot',
         },
+      if (isAfternoon)
         {
-          'title': 'Morning check-in$greeting',
+          'title': 'Good afternoon$greeting',
           'body':
-              'Setting a calm intention in the morning can shape your whole day. Ready to begin?',
-          'type': 'morning_greeting',
+              'How\'s your day going so far? Let\'s chat with MindCare AI about what you\'re experiencing.',
+          'type': 'afternoon_greeting',
+          'route': '/chatbot',
         },
-      ],
-      if (isAfternoon) ...[
+      if (isEvening)
         {
-          'title': 'Afternoon pause$greeting',
+          'title': 'Good evening$greeting 🌆',
           'body':
-              "You're halfway through the day. Take a breath — how are you really doing right now?",
-          'type': 'afternoon_checkin',
+              'As the evening settles, want to reflect with MindCare AI? I\'m here to listen to your thoughts.',
+          'type': 'evening_greeting',
+          'route': '/chatbot',
         },
+      if (isNight)
         {
-          'title': 'Midday check-in$greeting',
+          'title': 'Good night$greeting 🌙',
           'body':
-              'Stress can creep up quietly. A quick mood log helps you stay aware and in control.',
-          'type': 'mood_tracking_reminder',
+              'Before you rest, remember MindCare AI is here for you. Sleep well and take care of yourself.',
+          'type': 'night_greeting',
+          'route': '/chatbot',
         },
-      ],
-      if (isEvening) ...[
-        {
-          'title': 'Evening reflection$greeting 🌆',
-          'body':
-              "Before the evening winds down, how did today treat you? Your journal is waiting.",
-          'type': 'journaling_reminder',
-        },
-        {
-          'title': "How's your evening$greeting?",
-          'body':
-              "It's a good time to unwind. Writing down one thought can ease tomorrow's load.",
-          'type': 'journaling_reminder',
-        },
-      ],
-      if (!isMorning && !isAfternoon && !isEvening) ...[
-        {
-          'title': 'Night-time wind-down$greeting 🌙',
-          'body':
-              'Rest matters as much as effort. Have you taken a moment for yourself today?',
-          'type': 'goodnight',
-        },
-        {
-          'title': 'Before you sleep$greeting',
-          'body':
-              'A minute of reflection now can help you wake up with more clarity tomorrow.',
-          'type': 'goodnight',
-        },
-      ],
       if (!hasMoodToday)
         {
           'title': "Haven't heard from you$greeting",
@@ -323,6 +304,7 @@ class NotificationService {
     if (candidates.isEmpty) return;
     final item = candidates[_inAppNotificationCursor % candidates.length];
     _inAppNotificationCursor++;
+    final route = (item['route'] ?? '/chatbot');
 
     try {
       await _local.show(
@@ -330,17 +312,10 @@ class NotificationService {
         item['title']!,
         item['body']!,
         NotificationDetails(
-          android: AndroidNotificationDetails(
-            'mindcare_channel',
-            'MindCare Notifications',
-            channelDescription: 'Wellness reminders',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@drawable/ic_notification',
-          ),
+          android: _androidNotificationDetails(item['body']!),
           iOS: const DarwinNotificationDetails(),
         ),
-        payload: '/chatbot',
+        payload: route,
       );
     } catch (e) {
       debugPrint('Local notification show error: $e');
@@ -350,13 +325,26 @@ class NotificationService {
       title: item['title']!,
       body: item['body']!,
       type: item['type']!,
-      route: '/chatbot',
+      route: route,
     );
   }
 
   // ──────────────────────────────────────────────────────────────────────────
   // Helpers
   // ──────────────────────────────────────────────────────────────────────────
+
+  AndroidNotificationDetails _androidNotificationDetails(String body) {
+    return AndroidNotificationDetails(
+      'mindcare_channel',
+      'MindCare Notifications',
+      channelDescription: 'Wellness reminders',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: 'app_logo_notification',
+      color: const Color(0xFF0E365E),
+      styleInformation: BigTextStyleInformation(body),
+    );
+  }
 
   Future<void> _initTimezones() async {
     // Load the full timezone database — no native plugin required.
@@ -380,15 +368,7 @@ class NotificationService {
       title,
       body,
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          styleInformation: BigTextStyleInformation(body),
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       payload: payload,
@@ -404,20 +384,14 @@ class NotificationService {
 
   /// Schedule a daily morning wellness check-in at 08:00 local time.
   Future<void> scheduleMorningCheckIn() async {
+    const body = 'How are you feeling today? Take a moment to log your mood.';
     await _local.zonedSchedule(
       _morningNotificationId,
       'Good Morning! ☀️',
-      'How are you feeling today? Take a moment to log your mood.',
+      body,
       _nextInstanceOfTime(8, 0),
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -429,20 +403,15 @@ class NotificationService {
 
   /// Schedule a daily goodnight reflection at 21:00 local time.
   Future<void> scheduleGoodnightMessage() async {
+    const body =
+        'Reflect on your day — even a short journal entry can ease your mind.';
     await _local.zonedSchedule(
       _goodnightNotificationId,
       'Time to Wind Down 🌙',
-      'Reflect on your day — even a short journal entry can ease your mind.',
+      body,
       _nextInstanceOfTime(21, 0),
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -467,20 +436,14 @@ class NotificationService {
   }
 
   Future<void> scheduleEmotionalWellBeingPrompt() async {
+    const body = 'Pause for a minute. How is your mind feeling right now?';
     await _local.zonedSchedule(
       _wellbeingPromptNotificationId,
       'Emotional Well-being Check',
-      'Pause for a minute. How is your mind feeling right now?',
+      body,
       _nextInstanceOfTime(14, 0),
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -491,20 +454,14 @@ class NotificationService {
   }
 
   Future<void> scheduleFollowUpPrompt() async {
+    const body = 'Checking in on you. Want to share how your day is going?';
     await _local.zonedSchedule(
       _followUpNotificationId,
       'MindCare Follow-up',
-      'Checking in on you. Want to share how your day is going?',
+      body,
       _nextInstanceOfTime(18, 30),
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -515,20 +472,14 @@ class NotificationService {
   }
 
   Future<void> scheduleDailyMotivationalMessage() async {
+    final body = generateDailyMotivationalMessage();
     await _local.zonedSchedule(
       _motivationNotificationId,
       'Daily Motivation',
-      generateDailyMotivationalMessage(),
+      body,
       _nextInstanceOfTime(7, 30),
       NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mindcare_channel',
-          'MindCare Notifications',
-          channelDescription: 'Wellness reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/ic_notification',
-        ),
+        android: _androidNotificationDetails(body),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -563,10 +514,11 @@ class NotificationService {
     // 30-minute reminder
     final reminder30 = parsedDateTime.subtract(const Duration(minutes: 30));
     if (reminder30.isAfter(DateTime.now())) {
+      final body = 'Your session with $counselorName starts in 30 minutes.';
       await _local.zonedSchedule(
         baseId,
         'Session Reminder',
-        'Your session with $counselorName starts in 30 minutes.',
+        body,
         tz.TZDateTime(
           tz.local,
           reminder30.year,
@@ -576,14 +528,7 @@ class NotificationService {
           reminder30.minute,
         ),
         NotificationDetails(
-          android: AndroidNotificationDetails(
-            'mindcare_channel',
-            'MindCare Notifications',
-            channelDescription: 'Wellness reminders',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@drawable/ic_notification',
-          ),
+          android: _androidNotificationDetails(body),
           iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -596,10 +541,12 @@ class NotificationService {
     // 15-minute reminder
     final reminder15 = parsedDateTime.subtract(const Duration(minutes: 15));
     if (reminder15.isAfter(DateTime.now())) {
+      final body =
+          'Your session with $counselorName begins in 15 minutes. Get ready!';
       await _local.zonedSchedule(
         baseId + 1,
         'Starting Soon',
-        'Your session with $counselorName begins in 15 minutes. Get ready!',
+        body,
         tz.TZDateTime(
           tz.local,
           reminder15.year,
@@ -609,14 +556,7 @@ class NotificationService {
           reminder15.minute,
         ),
         NotificationDetails(
-          android: AndroidNotificationDetails(
-            'mindcare_channel',
-            'MindCare Notifications',
-            channelDescription: 'Wellness reminders',
-            importance: Importance.max,
-            priority: Priority.high,
-            icon: '@drawable/ic_notification',
-          ),
+          android: _androidNotificationDetails(body),
           iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -726,102 +666,244 @@ class NotificationService {
   Future<void> capturePersonalEventFromText(String message) async {
     final lower = message.toLowerCase();
     String? eventType;
-    if (lower.contains('exam')) {
+    if (lower.contains('exam') || lower.contains('test')) {
       eventType = 'exam';
     } else if (lower.contains('deadline')) {
       eventType = 'deadline';
     } else if (lower.contains('trip') || lower.contains('travel')) {
       eventType = 'trip';
+    } else if (lower.contains('appointment') || lower.contains('doctor')) {
+      eventType = 'appointment';
     }
     if (eventType == null) return;
 
     final eventDate = _guessEventDateFromText(message);
-    final title = eventType[0].toUpperCase() + eventType.substring(1);
+    final title = _buildEventTitle(eventType, message);
     await saveUserEvent(title: title, eventDate: eventDate, notes: message);
+  }
+
+  String _buildEventTitle(String eventType, String message) {
+    final lower = message.toLowerCase();
+    if (eventType == 'appointment') {
+      if (lower.contains('doctor')) {
+        return 'Doctor Appointment';
+      }
+      return 'Appointment';
+    }
+    return eventType[0].toUpperCase() + eventType.substring(1);
   }
 
   DateTime _guessEventDateFromText(String message) {
     final lower = message.toLowerCase();
     final now = DateTime.now();
-    if (lower.contains('tomorrow')) {
-      return now.add(const Duration(days: 1));
+    int daysToAdd = 3;
+    if (lower.contains('today')) {
+      daysToAdd = 0;
+    } else if (lower.contains('tomorrow')) {
+      daysToAdd = 1;
+    } else if (lower.contains('next week')) {
+      daysToAdd = 7;
+    } else {
+      final weekdayDelta = _parseNextWeekdayDelta(lower, now.weekday);
+      if (weekdayDelta != null) {
+        daysToAdd = weekdayDelta;
+      }
     }
-    if (lower.contains('next week')) {
-      return now.add(const Duration(days: 7));
+
+    final baseDate = now.add(Duration(days: daysToAdd));
+
+    final explicitTime = RegExp(
+      r'\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b',
+    ).firstMatch(lower);
+    if (explicitTime != null) {
+      var hour = int.parse(explicitTime.group(1)!);
+      final minute = int.tryParse(explicitTime.group(2) ?? '0') ?? 0;
+      final meridian = explicitTime.group(3)!;
+      if (meridian == 'pm' && hour < 12) hour += 12;
+      if (meridian == 'am' && hour == 12) hour = 0;
+      return DateTime(
+        baseDate.year,
+        baseDate.month,
+        baseDate.day,
+        hour,
+        minute,
+      );
     }
-    return now.add(const Duration(days: 3));
+
+    final hour = _inferHourFromDayPart(lower);
+    return DateTime(baseDate.year, baseDate.month, baseDate.day, hour, 0);
+  }
+
+  int? _parseNextWeekdayDelta(String lower, int todayWeekday) {
+    const weekdayMap = <String, int>{
+      'monday': DateTime.monday,
+      'tuesday': DateTime.tuesday,
+      'wednesday': DateTime.wednesday,
+      'thursday': DateTime.thursday,
+      'friday': DateTime.friday,
+      'saturday': DateTime.saturday,
+      'sunday': DateTime.sunday,
+    };
+
+    for (final entry in weekdayMap.entries) {
+      if (!lower.contains(entry.key)) continue;
+      var delta = (entry.value - todayWeekday + 7) % 7;
+      if (delta == 0) {
+        delta = 7;
+      }
+      if (lower.contains('next ${entry.key}')) {
+        delta += 7;
+      }
+      return delta;
+    }
+    return null;
+  }
+
+  int _inferHourFromDayPart(String lower) {
+    if (lower.contains('morning')) return 9;
+    if (lower.contains('afternoon')) return 15;
+    if (lower.contains('evening')) return 19;
+    if (lower.contains('night')) return 21;
+    return 10;
   }
 
   Future<void> _scheduleEventContextNotifications(
     String title,
     DateTime eventDate,
   ) async {
-    final reminderAt = eventDate.subtract(const Duration(days: 1));
-    final followUpAt = eventDate.add(const Duration(days: 1));
-    final now = DateTime.now();
-
-    if (reminderAt.isAfter(now)) {
-      final reminderId =
-          eventDate.millisecondsSinceEpoch.remainder(100000) + 200000;
-      await _local.zonedSchedule(
-        reminderId,
-        'Upcoming: $title',
-        'You have $title soon. Plan a short calming break today.',
-        tz.TZDateTime(
-          tz.local,
-          reminderAt.year,
-          reminderAt.month,
-          reminderAt.day,
-          9,
-          0,
-        ),
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            'mindcare_channel',
-            'MindCare Notifications',
-            channelDescription: 'Wellness reminders',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@drawable/ic_notification',
-          ),
-          iOS: const DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+    if (_uid == null) {
+      debugPrint('Cannot schedule event notifications: user not authenticated');
+      return;
     }
 
-    if (followUpAt.isAfter(now)) {
-      final followUpId =
-          eventDate.millisecondsSinceEpoch.remainder(100000) + 300000;
-      await _local.zonedSchedule(
-        followUpId,
-        'How did $title go?',
-        'Share how you felt after $title. MindCare is here to listen.',
-        tz.TZDateTime(
-          tz.local,
-          followUpAt.year,
-          followUpAt.month,
-          followUpAt.day,
-          19,
-          0,
-        ),
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            'mindcare_channel',
-            'MindCare Notifications',
-            channelDescription: 'Wellness reminders',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@drawable/ic_notification',
+    final now = DateTime.now();
+    debugPrint('Scheduling notifications for event: "$title" at ${eventDate.toString()}');
+
+    // 1. PREP REMINDER (1 day before)
+    final prepReminderAt = eventDate.subtract(const Duration(days: 1));
+    if (prepReminderAt.isAfter(now)) {
+      try {
+        const body =
+            'A small prep today can make tomorrow easier. Want a calm plan?';
+        final prepReminderId =
+            eventDate.millisecondsSinceEpoch.remainder(100000) + 180000;
+        
+        await _local.zonedSchedule(
+          prepReminderId,
+          'Coming up: $title',
+          body,
+          tz.TZDateTime.from(prepReminderAt, tz.local),
+          NotificationDetails(
+            android: _androidNotificationDetails(body),
+            iOS: const DarwinNotificationDetails(
+              presentSound: true,
+              presentAlert: true,
+              presentBadge: true,
+            ),
           ),
-          iOS: const DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+          androidScheduleMode: AndroidScheduleMode.alarmClock,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        
+        // Store in Firestore for tracking
+        await _storeInAppNotification(
+          title: 'Coming up: $title',
+          body: body,
+          type: 'event_prep',
+          route: '/chatbot',
+        );
+        debugPrint('✅ Prep reminder scheduled for ${prepReminderAt.toString()}');
+      } catch (e) {
+        debugPrint('❌ Prep reminder error: $e');
+      }
+    }
+
+    // 2. EVENT REMINDER (2 hours before)
+    final reminderAt = eventDate.subtract(const Duration(hours: 2));
+    if (reminderAt.isAfter(now)) {
+      try {
+        final body = 'You have $title soon. Plan a short calming break today.';
+        final reminderId =
+            eventDate.millisecondsSinceEpoch.remainder(100000) + 200000;
+        
+        await _local.zonedSchedule(
+          reminderId,
+          'Upcoming: $title',
+          body,
+          tz.TZDateTime.from(reminderAt, tz.local),
+          NotificationDetails(
+            android: _androidNotificationDetails(body),
+            iOS: const DarwinNotificationDetails(
+              presentSound: true,
+              presentAlert: true,
+              presentBadge: true,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.alarmClock,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        
+        // Store in Firestore
+        await _storeInAppNotification(
+          title: 'Upcoming: $title',
+          body: body,
+          type: 'event_reminder',
+          route: '/chatbot',
+        );
+        debugPrint('✅ Event reminder scheduled for ${reminderAt.toString()}');
+      } catch (e) {
+        debugPrint('❌ Event reminder error: $e');
+      }
+    }
+
+    // 3. FOLLOW-UP (1 day after at 19:00)
+    final followUpAt = eventDate.add(const Duration(days: 1));
+    final followUpDateTime = DateTime(
+      followUpAt.year,
+      followUpAt.month,
+      followUpAt.day,
+      19,
+      0,
+    );
+    
+    if (followUpDateTime.isAfter(now)) {
+      try {
+        final body =
+            'Share how you felt after $title. MindCare is here to listen.';
+        final followUpId =
+            eventDate.millisecondsSinceEpoch.remainder(100000) + 300000;
+        
+        await _local.zonedSchedule(
+          followUpId,
+          'How did $title go?',
+          body,
+          tz.TZDateTime.from(followUpDateTime, tz.local),
+          NotificationDetails(
+            android: _androidNotificationDetails(body),
+            iOS: const DarwinNotificationDetails(
+              presentSound: true,
+              presentAlert: true,
+              presentBadge: true,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.alarmClock,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        
+        // Store in Firestore
+        await _storeInAppNotification(
+          title: 'How did $title go?',
+          body: body,
+          type: 'event_followup',
+          route: '/chatbot',
+        );
+        debugPrint('✅ Follow-up reminder scheduled for ${followUpDateTime.toString()}');
+      } catch (e) {
+        debugPrint('❌ Follow-up reminder error: $e');
+      }
     }
   }
 
@@ -834,6 +916,36 @@ class NotificationService {
       type: 'event_followup',
       payload: '/chatbot',
     );
+  }
+
+  /// Fetch pending events from user_events and dispatch follow-up notifications.
+  Future<void> processPendingEventFollowUps() async {
+    if (_uid == null) return;
+    try {
+      final now = DateTime.now();
+      final dueBoundary = now.subtract(const Duration(hours: 2));
+
+      final snap = await _firestore
+          .collection('user_events')
+          .doc(_uid)
+          .collection('events')
+          .where('eventDate', isLessThanOrEqualTo: Timestamp.fromDate(dueBoundary))
+          .limit(12)
+          .get();
+
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        if (data['followUpSent'] == true) continue;
+        final title = (data['title'] as String? ?? 'your event').trim();
+        await sendEventFollowUp(title.isEmpty ? 'your event' : title);
+        await doc.reference.set({
+          'followUpSent': true,
+          'followUpSentAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } catch (e) {
+      debugPrint('Pending event follow-up processing error: $e');
+    }
   }
 
   // ──────────────────────────────────────────────────────────────────────────

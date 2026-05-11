@@ -71,6 +71,34 @@ class MoodService {
         .toList();
   }
 
+  /// Returns the last [n] days of mood entries (including today if present).
+  Future<List<MoodModel>> getLastNDaysMoods(int n) async {
+    if (_userId == null) return [];
+
+    final today = DateTime.now();
+    final List<Future<DocumentSnapshot>> fetches = [];
+    for (int i = 0; i < n; i++) {
+      final date = today.subtract(Duration(days: i));
+      fetches.add(_moodDoc(_formatDate(date)).get());
+    }
+
+    final docs = await Future.wait(fetches);
+    return docs
+        .where((d) => d.exists)
+        .map((d) => MoodModel.fromFirestore(d))
+        .toList();
+  }
+
+  Future<List<MoodModel>> getAllMoods() async {
+    if (_userId == null) return [];
+
+    final snapshot = await _datesRef.get();
+    return snapshot.docs
+        .where((d) => d.exists)
+        .map((d) => MoodModel.fromFirestore(d))
+        .toList();
+  }
+
   Future<MoodModel?> getMoodByDate(DateTime date) async {
     if (_userId == null) return null;
 

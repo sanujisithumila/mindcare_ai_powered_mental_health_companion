@@ -37,7 +37,7 @@ class _MindCareAppState extends State<MindCareApp> with WidgetsBindingObserver {
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF0E365E),
+          backgroundColor: const Color(0xFFF2C94C),
           duration: const Duration(seconds: 4),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -112,6 +112,10 @@ class _MindCareAppState extends State<MindCareApp> with WidgetsBindingObserver {
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF0E365E),
               secondary: const Color(0xFF00BFA5),
+            ),
+            snackBarTheme: const SnackBarThemeData(
+              backgroundColor: Color(0xFFF2C94C),
+              contentTextStyle: TextStyle(color: Colors.white),
             ),
             useMaterial3: true,
           ),

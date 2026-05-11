@@ -914,4 +914,586 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get betterSleep => 'Better Sleep';
+
+  @override
+  String get designYourDay => 'Design your day';
+
+  @override
+  String get cbtCycle => 'CBT cycle';
+
+  @override
+  String get detachMindfully => 'Detach mindfully';
+
+  @override
+  String get groundAndReset => 'Ground and reset';
+
+  @override
+  String get forYourDay => 'For your day';
+
+  @override
+  String get yourCounselor => 'Your counselor';
+
+  @override
+  String get latestConfirmedCounselor => 'Latest confirmed counselor';
+
+  @override
+  String get recommendedTools => 'Recommended tools';
+
+  @override
+  String get basedOnOnboardingPreferences =>
+      'Based on your onboarding preferences';
+
+  @override
+  String get guidedAudio => 'Guided audio';
+
+  @override
+  String get calmingVoiceSupport => 'Calming voice support';
+
+  @override
+  String get shortWalks => 'Short walks';
+
+  @override
+  String get refreshBodyAndMind => 'Refresh body and mind';
+
+  @override
+  String get journalingTool => 'Journaling';
+
+  @override
+  String get captureYourThoughts => 'Capture your thoughts';
+
+  @override
+  String get guidedVideosTool => 'Guided videos';
+
+  @override
+  String get watchFocusedWellnessVideos => 'Watch focused wellness videos';
+
+  @override
+  String get slowAndSteadyBreathing => 'Slow and steady breathing';
+
+  @override
+  String get buildCalmAndFocus => 'Build calm and focus';
+
+  @override
+  String get relaxWithSoothingSounds => 'Relax with soothing sounds';
+
+  @override
+  String get creativeActivities => 'Creative activities';
+
+  @override
+  String get expressYourselfCreatively => 'Express yourself creatively';
+
+  @override
+  String get talkToCounselor => 'Talk to counselor';
+
+  @override
+  String get professionalSupport => 'Professional support';
+
+  @override
+  String get wellbeingCheck => 'Wellbeing check';
+
+  @override
+  String get understandYourWellbeing => 'Understand your wellbeing';
+
+  @override
+  String get wellbeingCheckDescription =>
+      'Answer a few quick questions to understand how you are doing today.';
+
+  @override
+  String get startWellbeingCheck => 'Start wellbeing check';
+
+  @override
+  String get tapTrackerCardToLog => 'Tap a tracker card to log today\'s value';
+
+  @override
+  String get log => 'Log';
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get quickJournalPrompt => 'Write one line about your day';
+
+  @override
+  String get friend => 'Friend';
+
+  @override
+  String get crisisHelp => 'Crisis Help';
+
+  @override
+  String get nationalMentalHealthHelpline => 'National Mental Health Helpline';
+
+  @override
+  String get cccMentalHealthHelpline => 'CCC Mental Health Helpline';
+
+  @override
+  String get youAreNotAloneReachOut =>
+      'You are not alone. Reach out now if you need immediate support.';
+
+  @override
+  String get imOkay => 'I\'m okay';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get markAllRead => 'Mark all read';
+
+  @override
+  String get noNotificationsToday => 'No notifications today';
+
+  @override
+  String get newRemindersAppearHere => 'New reminders will appear here';
+
+  @override
+  String get justNow => 'Just now';
+
+  @override
+  String get minutesAgoShort => 'm ago';
+
+  @override
+  String get hoursAgoShort => 'h ago';
+
+  @override
+  String get daysAgoShort => 'd ago';
+
+  @override
+  String get notificationMorningGreetingTitle => 'Good morning';
+
+  @override
+  String get notificationMorningGreetingBody =>
+      'Take a calm breath and begin your day with intention.';
+
+  @override
+  String get notificationAfternoonCheckinTitle => 'Afternoon check-in';
+
+  @override
+  String get notificationAfternoonCheckinBody =>
+      'Pause for a moment and notice how you feel right now.';
+
+  @override
+  String get notificationMoodReminderTitle => 'Mood reminder';
+
+  @override
+  String get notificationMoodReminderBody =>
+      'Log your mood to keep your progress up to date.';
+
+  @override
+  String get notificationJournalReminderTitle => 'Journal reminder';
+
+  @override
+  String get notificationJournalReminderBody =>
+      'Write a quick note about your thoughts today.';
+
+  @override
+  String get notificationGoodnightTitle => 'Good night';
+
+  @override
+  String get notificationGoodnightBody =>
+      'Unwind gently and prepare for restful sleep.';
+
+  @override
+  String get notificationMotivationTitle => 'Daily motivation';
+
+  @override
+  String get notificationMotivationBody =>
+      'Small steady steps still move you forward.';
+
+  @override
+  String get notificationWaterReminderTitle => 'Hydration reminder';
+
+  @override
+  String get notificationWaterReminderBody =>
+      'Drink some water and refresh your body.';
+
+  @override
+  String get notificationExerciseReminderTitle => 'Exercise reminder';
+
+  @override
+  String get notificationExerciseReminderBody =>
+      'A short movement break can boost your mood.';
+
+  @override
+  String get notificationSleepReminderTitle => 'Sleep reminder';
+
+  @override
+  String get notificationSleepReminderBody =>
+      'Start winding down for better rest tonight.';
+
+  @override
+  String get notificationMeditationReminderTitle => 'Meditation reminder';
+
+  @override
+  String get notificationMeditationReminderBody =>
+      'Take a minute to breathe and center yourself.';
+
+  @override
+  String get notificationBookingReminderTitle => 'Session reminder';
+
+  @override
+  String get notificationBookingReminderBody =>
+      'You have an upcoming counseling session.';
+
+  @override
+  String get dailyJournalTitle => 'Daily Journal';
+
+  @override
+  String get dailyJournalPrompt => 'What\'s on your mind today?';
+
+  @override
+  String get lastEntryLabel => 'Last entry';
+
+  @override
+  String get counselorBookingTitle => 'Counselor Booking';
+
+  @override
+  String get bookingSearchHint => 'Search by counselor or specialization...';
+
+  @override
+  String get counselorsFoundLabel => 'counsellor(s) found';
+
+  @override
+  String get noCounselorsFound => 'No counsellors found';
+
+  @override
+  String get tryDifferentSearchOrFilter => 'Try a different search or filter';
+
+  @override
+  String get verifiedLabel => 'Verified';
+
+  @override
+  String get licenseShortLabel => 'Lic';
+
+  @override
+  String get newLabel => 'New';
+
+  @override
+  String get yearsShortLabel => 'yrs';
+
+  @override
+  String get perSessionLabel => 'Per Session';
+
+  @override
+  String get bookNow => 'Book Now';
+
+  @override
+  String get dayStreakLabel => 'day streak';
+
+  @override
+  String get writeYourEntryTitle => 'Write Your Entry';
+
+  @override
+  String get todaysPromptLabel => 'Today\'s prompt';
+
+  @override
+  String get startWritingThoughtsHint => 'Start writing your thoughts...';
+
+  @override
+  String get emotionAnalysisHint =>
+      'Keep writing - emotion analysis activates after 20 characters';
+
+  @override
+  String get charactersLabel => 'characters';
+
+  @override
+  String get analyzingLabel => 'Analyzing...';
+
+  @override
+  String get saveEntry => 'Save Entry';
+
+  @override
+  String get feelingLabel => 'Feeling';
+
+  @override
+  String get entrySavedTitle => 'Entry Saved!';
+
+  @override
+  String get writingInsightIntro => 'Here\'s what your writing revealed:';
+
+  @override
+  String get sentimentLabel => 'Sentiment';
+
+  @override
+  String get detectedEmotionWordsLabel => 'Detected emotion words:';
+
+  @override
+  String get searchEntriesHint => 'Search entries...';
+
+  @override
+  String get myJournalTitle => 'My Journal';
+
+  @override
+  String get filterByMood => 'Filter by mood';
+
+  @override
+  String get allMoodsLabel => 'All moods';
+
+  @override
+  String get moodLabel => 'Mood';
+
+  @override
+  String get favouritesLabel => 'Favourites';
+
+  @override
+  String get newEntryLabel => 'New Entry';
+
+  @override
+  String get noEntriesFound => 'No entries found';
+
+  @override
+  String get startWritingJourneyPrompt =>
+      'Start writing to track your emotional journey.';
+
+  @override
+  String get untitledEntry => 'Untitled Entry';
+
+  @override
+  String get moodOverall => 'Overall';
+
+  @override
+  String get moodOverallProgress => 'Overall progress';
+
+  @override
+  String get entriesLabel => 'Entries';
+
+  @override
+  String get noDataYet => 'No data yet';
+
+  @override
+  String get profileInfo => 'Profile Info';
+
+  @override
+  String get sessionsLabel => 'Sessions';
+
+  @override
+  String get journalStreakLabel => 'Journal Streak';
+
+  @override
+  String get mySessions => 'My Sessions';
+
+  @override
+  String get bookNew => 'Book New';
+
+  @override
+  String get upcomingTab => 'Upcoming';
+
+  @override
+  String get cancelledTab => 'Cancelled';
+
+  @override
+  String get signInToViewSessions => 'Sign in to view sessions';
+
+  @override
+  String get noUpcomingSessions => 'No upcoming sessions';
+
+  @override
+  String get noCompletedSessionsYet => 'No completed sessions yet';
+
+  @override
+  String get noCancelledSessions => 'No cancelled sessions';
+
+  @override
+  String get bookCounselor => 'Book a Counselor';
+
+  @override
+  String get sessionNotes => 'Session Notes';
+
+  @override
+  String get noSessionNotesYet => 'No notes available for this session yet.';
+
+  @override
+  String get noNoteTextAvailable => 'No note text available';
+
+  @override
+  String get couldNotLoadSessionNotes =>
+      'Could not load session notes right now.';
+
+  @override
+  String get counselorPhoneUnavailable =>
+      'Counselor phone number is not available yet.';
+
+  @override
+  String get cancelSessionQuestion => 'Cancel Session?';
+
+  @override
+  String get cancelSessionConfirmMessage =>
+      'This will cancel your upcoming booking and free the slot.';
+
+  @override
+  String get keepButton => 'Keep';
+
+  @override
+  String get cancelSessionButton => 'Cancel Session';
+
+  @override
+  String get sessionCancelled => 'Session cancelled.';
+
+  @override
+  String get counsellingProgress => 'Counselling Progress';
+
+  @override
+  String get fullReport => 'Full Report';
+
+  @override
+  String get totalInvestedInWellbeing => 'Total invested in wellbeing:';
+
+  @override
+  String get recentSessions => 'Recent Sessions';
+
+  @override
+  String get doneLabel => 'Done';
+
+  @override
+  String get badgesAchievements => 'Badges & Achievements';
+
+  @override
+  String get deleteMyData => 'Delete My Data';
+
+  @override
+  String get permanentlyRemovesAllData => 'Permanently removes all your data';
+
+  @override
+  String get supportAndHelp => 'Support & Help';
+
+  @override
+  String get confirmLogoutMessage => 'Are you sure you want to logout?';
+
+  @override
+  String get viewNotes => 'View Notes';
+
+  @override
+  String get rateSession => 'Rate Session';
+
+  @override
+  String get joinSessionNow => 'Join Session Now';
+
+  @override
+  String get joinOpensAt => 'Join opens at';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navChatbot => 'Chatbot';
+
+  @override
+  String get navBooking => 'Booking';
+
+  @override
+  String get navResources => 'Resources';
+
+  @override
+  String get navProfile => 'Profile';
+
+  @override
+  String get chatbotHistoryTooltip => 'Chat history';
+
+  @override
+  String get chatbotSelectToneTooltip => 'Select tone';
+
+  @override
+  String get chatbotNewChatTooltip => 'New chat';
+
+  @override
+  String get chatbotToneFriendly => 'Friendly';
+
+  @override
+  String get chatbotToneCounselor => 'Counselor';
+
+  @override
+  String get chatbotToneMotivational => 'Motivational';
+
+  @override
+  String get chatbotToneSwitchedPrefix => 'Tone switched to';
+
+  @override
+  String get chatbotHereForYou => 'I\'m here for you — always.';
+
+  @override
+  String get chatbotYouAreNotAlone => 'You are not alone';
+
+  @override
+  String get chatbotImmediateDanger =>
+      'If you are in immediate danger, please call emergency services.';
+
+  @override
+  String get chatbotContactCounsellor => 'Contact a Counsellor';
+
+  @override
+  String get chatbotRecommendedForYou => 'Recommended for you';
+
+  @override
+  String get chatbotPlay => 'Play';
+
+  @override
+  String get chatbotBookSession => 'Book Session';
+
+  @override
+  String get chatbotHelpful => 'Helpful?';
+
+  @override
+  String get chatbotConsentText =>
+      'By using this chatbot, you agree to our terms of service.';
+
+  @override
+  String get chatbotScopeText =>
+      'This AI is not a substitute for professional mental health support.';
+
+  @override
+  String get chatbotListeningHint => 'Listening...';
+
+  @override
+  String get chatbotInputHint => 'Type a message...';
+
+  @override
+  String get chatbotMicrophoneUnavailable => 'Microphone unavailable';
+
+  @override
+  String get chatbotConnectionError => 'Connection error. Please try again.';
+
+  @override
+  String get chatbotPastConversations => 'Past Conversations';
+
+  @override
+  String get chatbotNewChat => 'New Chat';
+
+  @override
+  String get chatbotSearchHint => 'Search conversations...';
+
+  @override
+  String get chatbotNoPastConversations => 'No past conversations';
+
+  @override
+  String get chatbotDeleteTitle => 'Delete this chat?';
+
+  @override
+  String get chatbotDeleteContent =>
+      'This conversation will be permanently deleted from your history.';
+
+  @override
+  String get chatbotDeleteButton => 'Delete';
+
+  @override
+  String get chatHistoryTitle => 'Chat History';
+
+  @override
+  String get chatHistorySubtitle => 'Your past AI conversations';
+
+  @override
+  String get chatHistoryNoConversations => 'No conversations yet';
+
+  @override
+  String get chatHistoryStartChatting =>
+      'Start chatting with your AI companion';
+
+  @override
+  String get chatHistoryStartConversation => 'Start a Conversation';
+
+  @override
+  String get chatHistoryPastConversation => 'Past Conversation';
+
+  @override
+  String get chatHistoryMessages => 'messages';
+
+  @override
+  String get chatHistoryMsgs => 'msgs';
 }

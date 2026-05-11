@@ -23,10 +23,26 @@ class MoodProvider with ChangeNotifier {
   /// Show the wellbeing questionnaire card every 2 days after the last completion.
   /// If never completed, always show it.
   bool get shouldShowQuestionnaireCard {
+    // Keep legacy behavior for visibility checks elsewhere.
     return shouldShowQuestionnaireCardForDate(
       _lastCompletionDate,
       DateTime.now(),
     );
+  }
+
+  /// Whether the questionnaire is currently enabled (clickable).
+  /// After completing the questionnaire it remains disabled for that same day.
+  /// It becomes enabled again on the next calendar day.
+  bool get isQuestionnaireEnabled {
+    if (_lastCompletionDate == null) return true;
+    final now = DateTime.now();
+    final completionDay = DateTime(
+      _lastCompletionDate!.year,
+      _lastCompletionDate!.month,
+      _lastCompletionDate!.day,
+    );
+    final today = DateTime(now.year, now.month, now.day);
+    return !today.isAtSameMomentAs(completionDay);
   }
 
   @visibleForTesting

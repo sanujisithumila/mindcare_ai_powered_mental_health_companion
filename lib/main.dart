@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
@@ -12,20 +13,39 @@ import 'package:mindcare_ai_powered_mental_health_companion/services/notificatio
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables
-  await dotenv.load(fileName: '.env');
-  debugPrint("GEMINI_API_KEY: ${dotenv.env['GEMINI_API_KEY']}");
+  // Do not block app launch if .env is missing on a device build.
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('dotenv load skipped: $e');
+  }
 
-  await Firebase.initializeApp();
-  debugPrint("Firebase initialized successfully");
-
-  // Initialize notification service
-  await NotificationService().initialize();
+  try {
+    await Firebase.initializeApp();
+    debugPrint('Firebase initialized successfully');
+  } catch (e) {
+    debugPrint('Firebase initialization failed: $e');
+  }
 
   final languageService = LanguageService();
-  await languageService.initialize();
+  try {
+    await languageService.initialize();
+  } catch (e) {
+    debugPrint('Language service initialization failed: $e');
+  }
 
   runApp(MyApp(languageService: languageService));
+
+  // Run heavier services after first frame so startup remains responsive.
+  unawaited(
+    Future<void>(() async {
+      try {
+        await NotificationService().initialize();
+      } catch (e) {
+        debugPrint('Notification service initialization failed: $e');
+      }
+    }),
+  );
 }
 
 class MyApp extends StatelessWidget {

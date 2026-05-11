@@ -64,10 +64,8 @@ class DataPrivacyService {
     try {
       await _firestore.collection('user_consents').doc(userId).set({
         'userId': userId,
-        'dataCollection': consents['dataCollection'] ?? false,
-        'moodTracking': consents['moodTracking'] ?? false,
+        'data_required': consents['appData'] ?? false,
         'analytics': consents['analytics'] ?? false,
-        'thirdPartySharing': consents['thirdPartySharing'] ?? false,
         'timestamp': FieldValue.serverTimestamp(),
       });
       return true;
@@ -86,10 +84,8 @@ class DataPrivacyService {
 
       final data = doc.data()!;
       return {
-        'dataCollection': data['dataCollection'] ?? false,
-        'moodTracking': data['moodTracking'] ?? false,
+        'appData': data['data_required'] ?? false,
         'analytics': data['analytics'] ?? false,
-        'thirdPartySharing': data['thirdPartySharing'] ?? false,
       };
     } catch (e) {
       return null;

@@ -12,7 +12,11 @@ class SessionService {
   final AuthService _authService = AuthService();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
-  // Production session values (test values were: sessionTimeout=5m, idleTimeout=2m, tokenRefreshInterval=1m)
+  // Current session timings:
+  // - sessionTimeout: 8h
+  // - idleTimeout: 30m
+  // - tokenRefreshInterval: 55m
+  // Previous test timings were: sessionTimeout=5m, idleTimeout=2m, tokenRefreshInterval=1m.
   static const Duration sessionTimeout = Duration(hours: 8);
   static const Duration idleTimeout = Duration(minutes: 30);
   static const Duration tokenRefreshInterval = Duration(

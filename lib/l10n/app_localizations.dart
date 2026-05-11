@@ -1851,6 +1851,1122 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Better Sleep'**
   String get betterSleep;
+
+  /// No description provided for @designYourDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Design your day'**
+  String get designYourDay;
+
+  /// No description provided for @cbtCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'CBT cycle'**
+  String get cbtCycle;
+
+  /// No description provided for @detachMindfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Detach mindfully'**
+  String get detachMindfully;
+
+  /// No description provided for @groundAndReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground and reset'**
+  String get groundAndReset;
+
+  /// No description provided for @forYourDay.
+  ///
+  /// In en, this message translates to:
+  /// **'For your day'**
+  String get forYourDay;
+
+  /// No description provided for @yourCounselor.
+  ///
+  /// In en, this message translates to:
+  /// **'Your counselor'**
+  String get yourCounselor;
+
+  /// No description provided for @latestConfirmedCounselor.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest confirmed counselor'**
+  String get latestConfirmedCounselor;
+
+  /// No description provided for @recommendedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended tools'**
+  String get recommendedTools;
+
+  /// No description provided for @basedOnOnboardingPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Based on your onboarding preferences'**
+  String get basedOnOnboardingPreferences;
+
+  /// No description provided for @guidedAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided audio'**
+  String get guidedAudio;
+
+  /// No description provided for @calmingVoiceSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Calming voice support'**
+  String get calmingVoiceSupport;
+
+  /// No description provided for @shortWalks.
+  ///
+  /// In en, this message translates to:
+  /// **'Short walks'**
+  String get shortWalks;
+
+  /// No description provided for @refreshBodyAndMind.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh body and mind'**
+  String get refreshBodyAndMind;
+
+  /// No description provided for @journalingTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Journaling'**
+  String get journalingTool;
+
+  /// No description provided for @captureYourThoughts.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture your thoughts'**
+  String get captureYourThoughts;
+
+  /// No description provided for @guidedVideosTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided videos'**
+  String get guidedVideosTool;
+
+  /// No description provided for @watchFocusedWellnessVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch focused wellness videos'**
+  String get watchFocusedWellnessVideos;
+
+  /// No description provided for @slowAndSteadyBreathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow and steady breathing'**
+  String get slowAndSteadyBreathing;
+
+  /// No description provided for @buildCalmAndFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Build calm and focus'**
+  String get buildCalmAndFocus;
+
+  /// No description provided for @relaxWithSoothingSounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Relax with soothing sounds'**
+  String get relaxWithSoothingSounds;
+
+  /// No description provided for @creativeActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative activities'**
+  String get creativeActivities;
+
+  /// No description provided for @expressYourselfCreatively.
+  ///
+  /// In en, this message translates to:
+  /// **'Express yourself creatively'**
+  String get expressYourselfCreatively;
+
+  /// No description provided for @talkToCounselor.
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to counselor'**
+  String get talkToCounselor;
+
+  /// No description provided for @professionalSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional support'**
+  String get professionalSupport;
+
+  /// No description provided for @wellbeingCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Wellbeing check'**
+  String get wellbeingCheck;
+
+  /// No description provided for @understandYourWellbeing.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand your wellbeing'**
+  String get understandYourWellbeing;
+
+  /// No description provided for @wellbeingCheckDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer a few quick questions to understand how you are doing today.'**
+  String get wellbeingCheckDescription;
+
+  /// No description provided for @startWellbeingCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Start wellbeing check'**
+  String get startWellbeingCheck;
+
+  /// No description provided for @tapTrackerCardToLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a tracker card to log today\'s value'**
+  String get tapTrackerCardToLog;
+
+  /// No description provided for @log.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get log;
+
+  /// No description provided for @thisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
+  /// No description provided for @quickJournalPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Write one line about your day'**
+  String get quickJournalPrompt;
+
+  /// No description provided for @friend.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend'**
+  String get friend;
+
+  /// No description provided for @crisisHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Crisis Help'**
+  String get crisisHelp;
+
+  /// No description provided for @nationalMentalHealthHelpline.
+  ///
+  /// In en, this message translates to:
+  /// **'National Mental Health Helpline'**
+  String get nationalMentalHealthHelpline;
+
+  /// No description provided for @cccMentalHealthHelpline.
+  ///
+  /// In en, this message translates to:
+  /// **'CCC Mental Health Helpline'**
+  String get cccMentalHealthHelpline;
+
+  /// No description provided for @youAreNotAloneReachOut.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not alone. Reach out now if you need immediate support.'**
+  String get youAreNotAloneReachOut;
+
+  /// No description provided for @imOkay.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m okay'**
+  String get imOkay;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get markAllRead;
+
+  /// No description provided for @noNotificationsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications today'**
+  String get noNotificationsToday;
+
+  /// No description provided for @newRemindersAppearHere.
+  ///
+  /// In en, this message translates to:
+  /// **'New reminders will appear here'**
+  String get newRemindersAppearHere;
+
+  /// No description provided for @justNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get justNow;
+
+  /// No description provided for @minutesAgoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'m ago'**
+  String get minutesAgoShort;
+
+  /// No description provided for @hoursAgoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'h ago'**
+  String get hoursAgoShort;
+
+  /// No description provided for @daysAgoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'d ago'**
+  String get daysAgoShort;
+
+  /// No description provided for @notificationMorningGreetingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get notificationMorningGreetingTitle;
+
+  /// No description provided for @notificationMorningGreetingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a calm breath and begin your day with intention.'**
+  String get notificationMorningGreetingBody;
+
+  /// No description provided for @notificationAfternoonCheckinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon check-in'**
+  String get notificationAfternoonCheckinTitle;
+
+  /// No description provided for @notificationAfternoonCheckinBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause for a moment and notice how you feel right now.'**
+  String get notificationAfternoonCheckinBody;
+
+  /// No description provided for @notificationMoodReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood reminder'**
+  String get notificationMoodReminderTitle;
+
+  /// No description provided for @notificationMoodReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Log your mood to keep your progress up to date.'**
+  String get notificationMoodReminderBody;
+
+  /// No description provided for @notificationJournalReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal reminder'**
+  String get notificationJournalReminderTitle;
+
+  /// No description provided for @notificationJournalReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a quick note about your thoughts today.'**
+  String get notificationJournalReminderBody;
+
+  /// No description provided for @notificationGoodnightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Good night'**
+  String get notificationGoodnightTitle;
+
+  /// No description provided for @notificationGoodnightBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Unwind gently and prepare for restful sleep.'**
+  String get notificationGoodnightBody;
+
+  /// No description provided for @notificationMotivationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily motivation'**
+  String get notificationMotivationTitle;
+
+  /// No description provided for @notificationMotivationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Small steady steps still move you forward.'**
+  String get notificationMotivationBody;
+
+  /// No description provided for @notificationWaterReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hydration reminder'**
+  String get notificationWaterReminderTitle;
+
+  /// No description provided for @notificationWaterReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink some water and refresh your body.'**
+  String get notificationWaterReminderBody;
+
+  /// No description provided for @notificationExerciseReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise reminder'**
+  String get notificationExerciseReminderTitle;
+
+  /// No description provided for @notificationExerciseReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A short movement break can boost your mood.'**
+  String get notificationExerciseReminderBody;
+
+  /// No description provided for @notificationSleepReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep reminder'**
+  String get notificationSleepReminderTitle;
+
+  /// No description provided for @notificationSleepReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Start winding down for better rest tonight.'**
+  String get notificationSleepReminderBody;
+
+  /// No description provided for @notificationMeditationReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditation reminder'**
+  String get notificationMeditationReminderTitle;
+
+  /// No description provided for @notificationMeditationReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a minute to breathe and center yourself.'**
+  String get notificationMeditationReminderBody;
+
+  /// No description provided for @notificationBookingReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session reminder'**
+  String get notificationBookingReminderTitle;
+
+  /// No description provided for @notificationBookingReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an upcoming counseling session.'**
+  String get notificationBookingReminderBody;
+
+  /// No description provided for @dailyJournalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Journal'**
+  String get dailyJournalTitle;
+
+  /// No description provided for @dailyJournalPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s on your mind today?'**
+  String get dailyJournalPrompt;
+
+  /// No description provided for @lastEntryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last entry'**
+  String get lastEntryLabel;
+
+  /// No description provided for @counselorBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Counselor Booking'**
+  String get counselorBookingTitle;
+
+  /// No description provided for @bookingSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by counselor or specialization...'**
+  String get bookingSearchHint;
+
+  /// No description provided for @counselorsFoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'counsellor(s) found'**
+  String get counselorsFoundLabel;
+
+  /// No description provided for @noCounselorsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No counsellors found'**
+  String get noCounselorsFound;
+
+  /// No description provided for @tryDifferentSearchOrFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different search or filter'**
+  String get tryDifferentSearchOrFilter;
+
+  /// No description provided for @verifiedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get verifiedLabel;
+
+  /// No description provided for @licenseShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lic'**
+  String get licenseShortLabel;
+
+  /// No description provided for @newLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get newLabel;
+
+  /// No description provided for @yearsShortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'yrs'**
+  String get yearsShortLabel;
+
+  /// No description provided for @perSessionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Per Session'**
+  String get perSessionLabel;
+
+  /// No description provided for @bookNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Book Now'**
+  String get bookNow;
+
+  /// No description provided for @dayStreakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'day streak'**
+  String get dayStreakLabel;
+
+  /// No description provided for @writeYourEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write Your Entry'**
+  String get writeYourEntryTitle;
+
+  /// No description provided for @todaysPromptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s prompt'**
+  String get todaysPromptLabel;
+
+  /// No description provided for @startWritingThoughtsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start writing your thoughts...'**
+  String get startWritingThoughtsHint;
+
+  /// No description provided for @emotionAnalysisHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep writing - emotion analysis activates after 20 characters'**
+  String get emotionAnalysisHint;
+
+  /// No description provided for @charactersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'characters'**
+  String get charactersLabel;
+
+  /// No description provided for @analyzingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing...'**
+  String get analyzingLabel;
+
+  /// No description provided for @saveEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Entry'**
+  String get saveEntry;
+
+  /// No description provided for @feelingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Feeling'**
+  String get feelingLabel;
+
+  /// No description provided for @entrySavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry Saved!'**
+  String get entrySavedTitle;
+
+  /// No description provided for @writingInsightIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Here\'s what your writing revealed:'**
+  String get writingInsightIntro;
+
+  /// No description provided for @sentimentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentiment'**
+  String get sentimentLabel;
+
+  /// No description provided for @detectedEmotionWordsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected emotion words:'**
+  String get detectedEmotionWordsLabel;
+
+  /// No description provided for @searchEntriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search entries...'**
+  String get searchEntriesHint;
+
+  /// No description provided for @myJournalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Journal'**
+  String get myJournalTitle;
+
+  /// No description provided for @filterByMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by mood'**
+  String get filterByMood;
+
+  /// No description provided for @allMoodsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All moods'**
+  String get allMoodsLabel;
+
+  /// No description provided for @moodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood'**
+  String get moodLabel;
+
+  /// No description provided for @favouritesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourites'**
+  String get favouritesLabel;
+
+  /// No description provided for @newEntryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Entry'**
+  String get newEntryLabel;
+
+  /// No description provided for @noEntriesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries found'**
+  String get noEntriesFound;
+
+  /// No description provided for @startWritingJourneyPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Start writing to track your emotional journey.'**
+  String get startWritingJourneyPrompt;
+
+  /// No description provided for @untitledEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled Entry'**
+  String get untitledEntry;
+
+  /// No description provided for @moodOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall'**
+  String get moodOverall;
+
+  /// No description provided for @moodOverallProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall progress'**
+  String get moodOverallProgress;
+
+  /// No description provided for @entriesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get entriesLabel;
+
+  /// No description provided for @noDataYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No data yet'**
+  String get noDataYet;
+
+  /// No description provided for @profileInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Info'**
+  String get profileInfo;
+
+  /// No description provided for @sessionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get sessionsLabel;
+
+  /// No description provided for @journalStreakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal Streak'**
+  String get journalStreakLabel;
+
+  /// No description provided for @mySessions.
+  ///
+  /// In en, this message translates to:
+  /// **'My Sessions'**
+  String get mySessions;
+
+  /// No description provided for @bookNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Book New'**
+  String get bookNew;
+
+  /// No description provided for @upcomingTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get upcomingTab;
+
+  /// No description provided for @cancelledTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get cancelledTab;
+
+  /// No description provided for @signInToViewSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to view sessions'**
+  String get signInToViewSessions;
+
+  /// No description provided for @noUpcomingSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming sessions'**
+  String get noUpcomingSessions;
+
+  /// No description provided for @noCompletedSessionsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed sessions yet'**
+  String get noCompletedSessionsYet;
+
+  /// No description provided for @noCancelledSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No cancelled sessions'**
+  String get noCancelledSessions;
+
+  /// No description provided for @bookCounselor.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a Counselor'**
+  String get bookCounselor;
+
+  /// No description provided for @sessionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Notes'**
+  String get sessionNotes;
+
+  /// No description provided for @noSessionNotesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes available for this session yet.'**
+  String get noSessionNotesYet;
+
+  /// No description provided for @noNoteTextAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No note text available'**
+  String get noNoteTextAvailable;
+
+  /// No description provided for @couldNotLoadSessionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load session notes right now.'**
+  String get couldNotLoadSessionNotes;
+
+  /// No description provided for @counselorPhoneUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Counselor phone number is not available yet.'**
+  String get counselorPhoneUnavailable;
+
+  /// No description provided for @cancelSessionQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Session?'**
+  String get cancelSessionQuestion;
+
+  /// No description provided for @cancelSessionConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This will cancel your upcoming booking and free the slot.'**
+  String get cancelSessionConfirmMessage;
+
+  /// No description provided for @keepButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get keepButton;
+
+  /// No description provided for @cancelSessionButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Session'**
+  String get cancelSessionButton;
+
+  /// No description provided for @sessionCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Session cancelled.'**
+  String get sessionCancelled;
+
+  /// No description provided for @counsellingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Counselling Progress'**
+  String get counsellingProgress;
+
+  /// No description provided for @fullReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Report'**
+  String get fullReport;
+
+  /// No description provided for @totalInvestedInWellbeing.
+  ///
+  /// In en, this message translates to:
+  /// **'Total invested in wellbeing:'**
+  String get totalInvestedInWellbeing;
+
+  /// No description provided for @recentSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Sessions'**
+  String get recentSessions;
+
+  /// No description provided for @doneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get doneLabel;
+
+  /// No description provided for @badgesAchievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Badges & Achievements'**
+  String get badgesAchievements;
+
+  /// No description provided for @deleteMyData.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete My Data'**
+  String get deleteMyData;
+
+  /// No description provided for @permanentlyRemovesAllData.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently removes all your data'**
+  String get permanentlyRemovesAllData;
+
+  /// No description provided for @supportAndHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Support & Help'**
+  String get supportAndHelp;
+
+  /// No description provided for @confirmLogoutMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to logout?'**
+  String get confirmLogoutMessage;
+
+  /// No description provided for @viewNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'View Notes'**
+  String get viewNotes;
+
+  /// No description provided for @rateSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Session'**
+  String get rateSession;
+
+  /// No description provided for @joinSessionNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Session Now'**
+  String get joinSessionNow;
+
+  /// No description provided for @joinOpensAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Join opens at'**
+  String get joinOpensAt;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navChatbot.
+  ///
+  /// In en, this message translates to:
+  /// **'Chatbot'**
+  String get navChatbot;
+
+  /// No description provided for @navBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking'**
+  String get navBooking;
+
+  /// No description provided for @navResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Resources'**
+  String get navResources;
+
+  /// No description provided for @navProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get navProfile;
+
+  /// No description provided for @chatbotHistoryTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history'**
+  String get chatbotHistoryTooltip;
+
+  /// No description provided for @chatbotSelectToneTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Select tone'**
+  String get chatbotSelectToneTooltip;
+
+  /// No description provided for @chatbotNewChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get chatbotNewChatTooltip;
+
+  /// No description provided for @chatbotToneFriendly.
+  ///
+  /// In en, this message translates to:
+  /// **'Friendly'**
+  String get chatbotToneFriendly;
+
+  /// No description provided for @chatbotToneCounselor.
+  ///
+  /// In en, this message translates to:
+  /// **'Counselor'**
+  String get chatbotToneCounselor;
+
+  /// No description provided for @chatbotToneMotivational.
+  ///
+  /// In en, this message translates to:
+  /// **'Motivational'**
+  String get chatbotToneMotivational;
+
+  /// No description provided for @chatbotToneSwitchedPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Tone switched to'**
+  String get chatbotToneSwitchedPrefix;
+
+  /// No description provided for @chatbotHereForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m here for you — always.'**
+  String get chatbotHereForYou;
+
+  /// No description provided for @chatbotYouAreNotAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not alone'**
+  String get chatbotYouAreNotAlone;
+
+  /// No description provided for @chatbotImmediateDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'If you are in immediate danger, please call emergency services.'**
+  String get chatbotImmediateDanger;
+
+  /// No description provided for @chatbotContactCounsellor.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact a Counsellor'**
+  String get chatbotContactCounsellor;
+
+  /// No description provided for @chatbotRecommendedForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended for you'**
+  String get chatbotRecommendedForYou;
+
+  /// No description provided for @chatbotPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get chatbotPlay;
+
+  /// No description provided for @chatbotBookSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Book Session'**
+  String get chatbotBookSession;
+
+  /// No description provided for @chatbotHelpful.
+  ///
+  /// In en, this message translates to:
+  /// **'Helpful?'**
+  String get chatbotHelpful;
+
+  /// No description provided for @chatbotConsentText.
+  ///
+  /// In en, this message translates to:
+  /// **'By using this chatbot, you agree to our terms of service.'**
+  String get chatbotConsentText;
+
+  /// No description provided for @chatbotScopeText.
+  ///
+  /// In en, this message translates to:
+  /// **'This AI is not a substitute for professional mental health support.'**
+  String get chatbotScopeText;
+
+  /// No description provided for @chatbotListeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening...'**
+  String get chatbotListeningHint;
+
+  /// No description provided for @chatbotInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message...'**
+  String get chatbotInputHint;
+
+  /// No description provided for @chatbotMicrophoneUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone unavailable'**
+  String get chatbotMicrophoneUnavailable;
+
+  /// No description provided for @chatbotConnectionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error. Please try again.'**
+  String get chatbotConnectionError;
+
+  /// No description provided for @chatbotPastConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Past Conversations'**
+  String get chatbotPastConversations;
+
+  /// No description provided for @chatbotNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New Chat'**
+  String get chatbotNewChat;
+
+  /// No description provided for @chatbotSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations...'**
+  String get chatbotSearchHint;
+
+  /// No description provided for @chatbotNoPastConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'No past conversations'**
+  String get chatbotNoPastConversations;
+
+  /// No description provided for @chatbotDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this chat?'**
+  String get chatbotDeleteTitle;
+
+  /// No description provided for @chatbotDeleteContent.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation will be permanently deleted from your history.'**
+  String get chatbotDeleteContent;
+
+  /// No description provided for @chatbotDeleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chatbotDeleteButton;
+
+  /// No description provided for @chatHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat History'**
+  String get chatHistoryTitle;
+
+  /// No description provided for @chatHistorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your past AI conversations'**
+  String get chatHistorySubtitle;
+
+  /// No description provided for @chatHistoryNoConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet'**
+  String get chatHistoryNoConversations;
+
+  /// No description provided for @chatHistoryStartChatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Start chatting with your AI companion'**
+  String get chatHistoryStartChatting;
+
+  /// No description provided for @chatHistoryStartConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a Conversation'**
+  String get chatHistoryStartConversation;
+
+  /// No description provided for @chatHistoryPastConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Past Conversation'**
+  String get chatHistoryPastConversation;
+
+  /// No description provided for @chatHistoryMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'messages'**
+  String get chatHistoryMessages;
+
+  /// No description provided for @chatHistoryMsgs.
+  ///
+  /// In en, this message translates to:
+  /// **'msgs'**
+  String get chatHistoryMsgs;
 }
 
 class _AppLocalizationsDelegate

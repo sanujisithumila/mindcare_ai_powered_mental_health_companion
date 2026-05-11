@@ -687,7 +687,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'අදට පරීක්ෂාව සම්පූර්ණ කිරීම ගැන ස්තූතියි. ඔබේ ප්‍රතිචාර සටහන් කර ඇත.';
 
   @override
-  String get talkToMindCare => 'මනෝසැපය සමඟ කතා කරන්න';
+  String get talkToMindCare => 'MindCare සමඟ කතා කරන්න';
 
   @override
   String get aiCompanionReady => 'ඔබගේ AI සහකරු ඔබට උදව් කිරීමට සූදානම්.';
@@ -841,7 +841,7 @@ class AppLocalizationsSi extends AppLocalizations {
   String get user => 'පරිශීලක';
 
   @override
-  String get confirmLogoutTitle => 'ඉවත් වීම තහවුරු කරන්න';
+  String get confirmLogoutTitle => 'ඉවත්වීම තහවුරු කරන්න';
 
   @override
   String get journalEntry => 'දිනපොත් ප්‍රවේශය';
@@ -917,4 +917,584 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get betterSleep => 'වැඩි නිදරා ගනීමක්';
+
+  @override
+  String get designYourDay => 'ඔබේ දවස සැලසුම් කරන්න';
+
+  @override
+  String get cbtCycle => 'CBT චක්‍රය';
+
+  @override
+  String get detachMindfully => 'සිතෙන් නිදහස් වන්න';
+
+  @override
+  String get groundAndReset => 'සන්සුන් වී නැවත ආරම්භ කරන්න';
+
+  @override
+  String get forYourDay => 'ඔබේ දවස සඳහා';
+
+  @override
+  String get yourCounselor => 'ඔබේ උපදේශක';
+
+  @override
+  String get latestConfirmedCounselor => 'අවසාන තහවුරු කළ උපදේශක';
+
+  @override
+  String get recommendedTools => 'නිර්දේශිත මෙවලම්';
+
+  @override
+  String get basedOnOnboardingPreferences => 'ඔබගේ මුල් සැකසුම් කැමැත්ත මත';
+
+  @override
+  String get guidedAudio => 'මඟපෙන්වන හඬ';
+
+  @override
+  String get calmingVoiceSupport => 'සන්සුන් හඬ සහාය';
+
+  @override
+  String get shortWalks => 'කෙටි ඇවිදිම්';
+
+  @override
+  String get refreshBodyAndMind => 'ශරීරය සහ මනස නැවුම් කරන්න';
+
+  @override
+  String get journalingTool => 'දිනපොත ලිවීම';
+
+  @override
+  String get captureYourThoughts => 'ඔබේ සිතුවිලි සටහන් කරන්න';
+
+  @override
+  String get guidedVideosTool => 'මඟපෙන්වන වීඩියෝ';
+
+  @override
+  String get watchFocusedWellnessVideos => 'කේන්ද්‍රිත යහපැවැත්ම වීඩියෝ නරඹන්න';
+
+  @override
+  String get slowAndSteadyBreathing => 'මන්දගාමී සහ ස්ථිර හුස්ම';
+
+  @override
+  String get buildCalmAndFocus => 'සන්සුන හා අවධානය ගොඩනගන්න';
+
+  @override
+  String get relaxWithSoothingSounds => 'සන්සුන් හඬ සමඟ විවේක ගන්න';
+
+  @override
+  String get creativeActivities => 'නිර්මාණාත්මක ක්‍රියාකාරකම්';
+
+  @override
+  String get expressYourselfCreatively => 'නිර්මාණාත්මකව ඔබව ප්‍රකාශ කරන්න';
+
+  @override
+  String get talkToCounselor => 'උපදේශකයෙකු සමඟ කතා කරන්න';
+
+  @override
+  String get professionalSupport => 'වෘත්තීය සහාය';
+
+  @override
+  String get wellbeingCheck => 'යහපැවැත්ම පරීක්ෂාව';
+
+  @override
+  String get understandYourWellbeing => 'ඔබගේ යහපැවැත්ම තේරුම් ගන්න';
+
+  @override
+  String get wellbeingCheckDescription =>
+      'අද ඔබගේ තත්ත්වය තේරුම් ගැනීමට ඉක්මන් ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න.';
+
+  @override
+  String get startWellbeingCheck => 'යහපැවැත්ම පරීක්ෂාව ආරම්භ කරන්න';
+
+  @override
+  String get tapTrackerCardToLog =>
+      'අද අගය සටහන් කිරීමට ට්‍රැකර් කාඩ්පතක් තට්ටු කරන්න';
+
+  @override
+  String get log => 'සටහන් කරන්න';
+
+  @override
+  String get thisWeek => 'මෙම සතිය';
+
+  @override
+  String get quickJournalPrompt => 'අද ගැන එක් පේළියක් ලියන්න';
+
+  @override
+  String get friend => 'මිතුරා';
+
+  @override
+  String get crisisHelp => 'හදිසි සහාය';
+
+  @override
+  String get nationalMentalHealthHelpline => 'ජාතික මානසික සෞඛ්‍ය හෙල්ප්ලයින්';
+
+  @override
+  String get cccMentalHealthHelpline => 'CCC මානසික සෞඛ්‍ය හෙල්ප්ලයින්';
+
+  @override
+  String get youAreNotAloneReachOut =>
+      'ඔබ තනිවෙලා නැහැ. වහාම සහාය අවශ්‍ය නම් අප සමඟ සම්බන්ධ වන්න.';
+
+  @override
+  String get imOkay => 'මම හොඳින්';
+
+  @override
+  String get notifications => 'දැනුම්දීම්';
+
+  @override
+  String get markAllRead => 'සියල්ල කියවූ ලෙස සලකන්න';
+
+  @override
+  String get noNotificationsToday => 'අද දැනුම්දීම් නැත';
+
+  @override
+  String get newRemindersAppearHere => 'නව මතක් කිරීම් මෙහි දිස්වේ';
+
+  @override
+  String get justNow => 'දැන්ම';
+
+  @override
+  String get minutesAgoShort => 'මිනිත්තු පෙර';
+
+  @override
+  String get hoursAgoShort => 'පැය පෙර';
+
+  @override
+  String get daysAgoShort => 'දින පෙර';
+
+  @override
+  String get notificationMorningGreetingTitle => 'සුභ උදෑසනක්';
+
+  @override
+  String get notificationMorningGreetingBody =>
+      'සන්සුන් හුස්මක් ගෙන ඔබේ දවස ආරම්භ කරන්න.';
+
+  @override
+  String get notificationAfternoonCheckinTitle => 'දහවල් පරීක්ෂාව';
+
+  @override
+  String get notificationAfternoonCheckinBody =>
+      'ක්ෂණයක් නවතින්න, දැන් ඔබට කෙසේදැයි සැලකිල්ලෙන් බලන්න.';
+
+  @override
+  String get notificationMoodReminderTitle => 'මනෝභාව මතක් කිරීම';
+
+  @override
+  String get notificationMoodReminderBody =>
+      'ඔබේ ප්‍රගතිය යාවත්කාලීනව තබාගැනීමට මනෝභාවය සටහන් කරන්න.';
+
+  @override
+  String get notificationJournalReminderTitle => 'දිනපොත මතක් කිරීම';
+
+  @override
+  String get notificationJournalReminderBody =>
+      'අද ඔබේ සිතුවිලි ගැන කෙටි සටහනක් ලියන්න.';
+
+  @override
+  String get notificationGoodnightTitle => 'සුභ රාත්‍රියක්';
+
+  @override
+  String get notificationGoodnightBody =>
+      'සන්සුනෙන් විවේක ගෙන හොඳ නින්දකට සූදානම් වන්න.';
+
+  @override
+  String get notificationMotivationTitle => 'දෛනික ප්‍රේරණය';
+
+  @override
+  String get notificationMotivationBody =>
+      'කුඩා ස්ථිර පියවරත් ඔබව ඉදිරියට ගෙන යයි.';
+
+  @override
+  String get notificationWaterReminderTitle => 'ජලය මතක් කිරීම';
+
+  @override
+  String get notificationWaterReminderBody => 'වතුර බී ශරීරය නැවුම් කරගන්න.';
+
+  @override
+  String get notificationExerciseReminderTitle => 'ව්‍යායාම මතක් කිරීම';
+
+  @override
+  String get notificationExerciseReminderBody =>
+      'කෙටි චලනයක් ඔබේ මනෝභාවය ඉහළ දමයි.';
+
+  @override
+  String get notificationSleepReminderTitle => 'නින්ද මතක් කිරීම';
+
+  @override
+  String get notificationSleepReminderBody =>
+      'අද රාත්‍රියේ හොඳ විවේකයට දැන්ම සූදානම් වන්න.';
+
+  @override
+  String get notificationMeditationReminderTitle => 'භාවනා මතක් කිරීම';
+
+  @override
+  String get notificationMeditationReminderBody =>
+      'මිනිත්තුවක් ගෙන හුස්ම ගන්න, ඔබව කේන්ද්‍රගත කරන්න.';
+
+  @override
+  String get notificationBookingReminderTitle => 'සැසිය මතක් කිරීම';
+
+  @override
+  String get notificationBookingReminderBody =>
+      'ඔබට ඉදිරියේදී උපදේශන සැසියක් ඇත.';
+
+  @override
+  String get dailyJournalTitle => 'දෛනික දිනපොත';
+
+  @override
+  String get dailyJournalPrompt => 'අද ඔබේ මනසේ තියෙන්නේ කුමක්ද?';
+
+  @override
+  String get lastEntryLabel => 'අවසන් සටහන';
+
+  @override
+  String get counselorBookingTitle => 'උපදේශක වෙන්කර ගැනීම';
+
+  @override
+  String get bookingSearchHint => 'උපදේශකයා හෝ විශේෂත්වය අනුව සොයන්න...';
+
+  @override
+  String get counselorsFoundLabel => 'උපදේශක(යන්) හමු විය';
+
+  @override
+  String get noCounselorsFound => 'උපදේශකයන් හමු නොවීය';
+
+  @override
+  String get tryDifferentSearchOrFilter =>
+      'වෙනත් සෙවුමක් හෝ පෙරහනක් උත්සාහ කරන්න';
+
+  @override
+  String get verifiedLabel => 'තහවුරු කළ';
+
+  @override
+  String get licenseShortLabel => 'අංක';
+
+  @override
+  String get newLabel => 'නව';
+
+  @override
+  String get yearsShortLabel => 'වසර';
+
+  @override
+  String get perSessionLabel => 'සැසියකට';
+
+  @override
+  String get bookNow => 'දැන් වෙන්කරන්න';
+
+  @override
+  String get dayStreakLabel => 'දින අඛණ්ඩතාව';
+
+  @override
+  String get writeYourEntryTitle => 'ඔබේ සටහන ලියන්න';
+
+  @override
+  String get todaysPromptLabel => 'අදගේ උපදෙස් ප්‍රශ්නය';
+
+  @override
+  String get startWritingThoughtsHint => 'ඔබේ සිතුවිලි ලියන්න ආරම්භ කරන්න...';
+
+  @override
+  String get emotionAnalysisHint =>
+      'තව ටිකක් ලියන්න - අක්ෂර 20කට පසු හැඟීම් විශ්ලේෂණය ක්‍රියාත්මක වේ';
+
+  @override
+  String get charactersLabel => 'අකුරු';
+
+  @override
+  String get analyzingLabel => 'විශ්ලේෂණය වෙමින්...';
+
+  @override
+  String get saveEntry => 'සටහන සුරකින්න';
+
+  @override
+  String get feelingLabel => 'හැඟෙන්නේ';
+
+  @override
+  String get entrySavedTitle => 'සටහන සුරකින ලදී!';
+
+  @override
+  String get writingInsightIntro => 'ඔබේ ලිවීමෙන් හෙළි වූ දේ මෙන්න:';
+
+  @override
+  String get sentimentLabel => 'මනෝභාවය';
+
+  @override
+  String get detectedEmotionWordsLabel => 'හඳුනාගත් හැඟීම් වචන:';
+
+  @override
+  String get searchEntriesHint => 'සටහන් සොයන්න...';
+
+  @override
+  String get myJournalTitle => 'මගේ දිනපොත';
+
+  @override
+  String get filterByMood => 'මනෝභාවය අනුව පෙරහන';
+
+  @override
+  String get allMoodsLabel => 'සියලු මනෝභාවයන්';
+
+  @override
+  String get moodLabel => 'මනෝභාවය';
+
+  @override
+  String get favouritesLabel => 'ප්‍රියතම';
+
+  @override
+  String get newEntryLabel => 'නව සටහන';
+
+  @override
+  String get noEntriesFound => 'සටහන් හමු නොවීය';
+
+  @override
+  String get startWritingJourneyPrompt =>
+      'ඔබේ හැඟීම් ගමන සටහන් කිරීමට ලිවීම ආරම්භ කරන්න.';
+
+  @override
+  String get untitledEntry => 'ශීර්ෂකය නොමැති සටහන';
+
+  @override
+  String get moodOverall => 'සමස්තය';
+
+  @override
+  String get moodOverallProgress => 'සමස්ත ප්‍රගතිය';
+
+  @override
+  String get entriesLabel => 'සටහන්';
+
+  @override
+  String get noDataYet => 'තවම දත්ත නොමැත';
+
+  @override
+  String get profileInfo => 'පැතිකඩ තොරතුරු';
+
+  @override
+  String get sessionsLabel => 'සැසි';
+
+  @override
+  String get journalStreakLabel => 'දිනපොත් අඛණ්ඩතාව';
+
+  @override
+  String get mySessions => 'මගේ සැසි';
+
+  @override
+  String get bookNew => 'නව එකක් වෙන්කරන්න';
+
+  @override
+  String get upcomingTab => 'ඉදිරි';
+
+  @override
+  String get cancelledTab => 'අවලංගු';
+
+  @override
+  String get signInToViewSessions => 'සැසි බැලීමට පිවිසෙන්න';
+
+  @override
+  String get noUpcomingSessions => 'ඉදිරි සැසි නොමැත';
+
+  @override
+  String get noCompletedSessionsYet => 'තවම සම්පූර්ණ කළ සැසි නොමැත';
+
+  @override
+  String get noCancelledSessions => 'අවලංගු කළ සැසි නොමැත';
+
+  @override
+  String get bookCounselor => 'උපදේශකයෙකු වෙන්කරන්න';
+
+  @override
+  String get sessionNotes => 'සැසි සටහන්';
+
+  @override
+  String get noSessionNotesYet => 'මෙම සැසිය සඳහා සටහන් තවම නොමැත.';
+
+  @override
+  String get noNoteTextAvailable => 'සටහන් පෙළ නොමැත';
+
+  @override
+  String get couldNotLoadSessionNotes => 'දැන් සැසි සටහන් පූරණය කළ නොහැක.';
+
+  @override
+  String get counselorPhoneUnavailable =>
+      'උපදේශකයාගේ දුරකථන අංකය තවම ලබාගත නොහැක.';
+
+  @override
+  String get cancelSessionQuestion => 'සැසිය අවලංගු කරන්නද?';
+
+  @override
+  String get cancelSessionConfirmMessage =>
+      'මෙය ඔබගේ ඉදිරි වෙන්කිරීම අවලංගු කරනු ඇත.';
+
+  @override
+  String get keepButton => 'තබාගන්න';
+
+  @override
+  String get cancelSessionButton => 'සැසිය අවලංගු කරන්න';
+
+  @override
+  String get sessionCancelled => 'සැසිය අවලංගු කරන ලදී.';
+
+  @override
+  String get counsellingProgress => 'උපදේශන ප්‍රගතිය';
+
+  @override
+  String get fullReport => 'පූර්ණ වාර්තාව';
+
+  @override
+  String get totalInvestedInWellbeing => 'සුවපහසුව සඳහා මුළු ආයෝජනය:';
+
+  @override
+  String get recentSessions => 'මෑත සැසි';
+
+  @override
+  String get doneLabel => 'නිමයි';
+
+  @override
+  String get badgesAchievements => 'පදක්කම් සහ ජයග්‍රහණ';
+
+  @override
+  String get deleteMyData => 'මගේ දත්ත මකන්න';
+
+  @override
+  String get permanentlyRemovesAllData => 'ඔබගේ සියලු දත්ත ස්ථිරවම මකයි';
+
+  @override
+  String get supportAndHelp => 'සහාය සහ උදව්';
+
+  @override
+  String get confirmLogoutMessage => 'ඔබට ඉවත් වීමට අවශ්‍යද?';
+
+  @override
+  String get viewNotes => 'සටහන් බලන්න';
+
+  @override
+  String get rateSession => 'සැසිය ශ්‍රේණිගත කරන්න';
+
+  @override
+  String get joinSessionNow => 'දැන් සැසියට එක්වන්න';
+
+  @override
+  String get joinOpensAt => 'එක්වීම විවෘත වන්නේ';
+
+  @override
+  String get navHome => 'ගෙදර';
+
+  @override
+  String get navChatbot => 'සංවාදය';
+
+  @override
+  String get navBooking => 'වෙන්කිරීම';
+
+  @override
+  String get navResources => 'සම්පත්';
+
+  @override
+  String get navProfile => 'පැතිකඩ';
+
+  @override
+  String get chatbotHistoryTooltip => 'සංවාද ඉතිහාසය';
+
+  @override
+  String get chatbotSelectToneTooltip => 'ස්වරය තෝරන්න';
+
+  @override
+  String get chatbotNewChatTooltip => 'නව සංවාදය';
+
+  @override
+  String get chatbotToneFriendly => 'මිත්‍රශීලී';
+
+  @override
+  String get chatbotToneCounselor => 'උපදේශක';
+
+  @override
+  String get chatbotToneMotivational => 'පෙළඹවීමේ';
+
+  @override
+  String get chatbotToneSwitchedPrefix => 'ස්වරය මාරු කරන ලදී';
+
+  @override
+  String get chatbotHereForYou => 'මම සෑම විටම ඔබ සමඟ සිටිමි.';
+
+  @override
+  String get chatbotYouAreNotAlone => 'ඔබ තනිව නොවේ';
+
+  @override
+  String get chatbotImmediateDanger =>
+      'ඔබ ක්‍ෂණික අනතුරේ සිටී නම්, කරුණාකර හදිසි සේවා ඇමතුම් ගන්න.';
+
+  @override
+  String get chatbotContactCounsellor => 'උපදේශකයෙකු හමු වන්න';
+
+  @override
+  String get chatbotRecommendedForYou => 'ඔබ සඳහා නිර්දේශ කෙරේ';
+
+  @override
+  String get chatbotPlay => 'ධාවනය';
+
+  @override
+  String get chatbotBookSession => 'සැසිය වෙන් කරන්න';
+
+  @override
+  String get chatbotHelpful => 'ප්‍රයෝජනවත්ද?';
+
+  @override
+  String get chatbotConsentText =>
+      'මෙම AI chatbot භාවිතා කිරීමෙන් ඔබ අපගේ සේවා නියමවලට එකඟ වේ.';
+
+  @override
+  String get chatbotScopeText =>
+      'මෙම AI, වෘත්තීය මානසික සෞඛ්‍ය සහාය සඳහා ආදේශකයක් නොවේ.';
+
+  @override
+  String get chatbotListeningHint => 'සවන් දෙමින්...';
+
+  @override
+  String get chatbotInputHint => 'පණිවිඩයක් ටයිප් කරන්න...';
+
+  @override
+  String get chatbotMicrophoneUnavailable => 'මයික්‍රොෆෝනය නොමැත';
+
+  @override
+  String get chatbotConnectionError => 'සම්බන්ධතා දෝෂය. නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get chatbotPastConversations => 'පෙර සංවාද';
+
+  @override
+  String get chatbotNewChat => 'නව සංවාදය';
+
+  @override
+  String get chatbotSearchHint => 'සංවාද සොයන්න...';
+
+  @override
+  String get chatbotNoPastConversations => 'පෙර සංවාද නොමැත';
+
+  @override
+  String get chatbotDeleteTitle => 'සංවාදය මකන්නද?';
+
+  @override
+  String get chatbotDeleteContent =>
+      'මෙම සංවාදය ස්ථිරවම ඔබේ ඉතිහාසයෙන් මකා දැමෙනු ඇත.';
+
+  @override
+  String get chatbotDeleteButton => 'මකන්න';
+
+  @override
+  String get chatHistoryTitle => 'සංවාද ඉතිහාසය';
+
+  @override
+  String get chatHistorySubtitle => 'ඔබේ පෙර AI සංවාද';
+
+  @override
+  String get chatHistoryNoConversations => 'සංවාද නොමැත';
+
+  @override
+  String get chatHistoryStartChatting => 'ඔබේ AI සේවකයා සමඟ සංවාදය ආරම්භ කරන්න';
+
+  @override
+  String get chatHistoryStartConversation => 'සංවාදයක් ආරම්භ කරන්න';
+
+  @override
+  String get chatHistoryPastConversation => 'පෙර සංවාදය';
+
+  @override
+  String get chatHistoryMessages => 'පණිවිඩ';
+
+  @override
+  String get chatHistoryMsgs => 'ප.ව.';
 }

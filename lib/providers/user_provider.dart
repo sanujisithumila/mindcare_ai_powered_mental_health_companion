@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart' as firebase_storage;
 import 'dart:io';
 import '../models/user_model.dart';
 import '../services/cloudinary_service.dart';
@@ -204,19 +205,31 @@ class UserProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final url = await CloudinaryService().uploadImage(
+      String? url = await CloudinaryService().uploadImage(
         filePath: imageFile.path,
         folder: 'profile_photos',
         publicId: '${currentUser.uid}_${DateTime.now().millisecondsSinceEpoch}',
       );
 
+      // Fallback path for devices where Cloudinary env is missing or upload fails.
       if (url == null) {
-        throw Exception('Cloudinary upload returned null URL');
+        final ref = firebase_storage.FirebaseStorage.instance
+            .ref()
+            .child('profile_photos')
+            .child(
+              '${currentUser.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            );
+        await ref.putFile(imageFile);
+        url = await ref.getDownloadURL();
       }
 
-      await _firestore.collection('users').doc(currentUser.uid).update({
-        'photoUrl': url,
-      });
+      final resolvedUrl = url;
+
+      await _firestore.collection('users').doc(currentUser.uid).set({
+        'photoUrl': resolvedUrl,
+      }, SetOptions(merge: true));
+
+      await currentUser.updatePhotoURL(resolvedUrl);
 
       if (_user != null) {
         _user = UserModel(
@@ -225,7 +238,7 @@ class UserProvider with ChangeNotifier {
           email: _user!.email,
           phone: _user!.phone,
           createdAt: _user!.createdAt,
-          photoUrl: url,
+          photoUrl: resolvedUrl,
         );
       }
 

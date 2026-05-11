@@ -34,6 +34,25 @@ class AuthService {
       'fcmToken': '', // §1: populated after FCM registration
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      'profileSummary': {
+        'currentMood': 'moderate',
+        'avgMood': 3.0,
+        'stressLevel': 'moderate',
+        'anxietyLevel': 'moderate',
+        'lonelinessLevel': 'moderate',
+        'emotionalState': 'neutral',
+        'riskLevel': 'moderate',
+        'conversationSummary':
+            'New user profile. No prior mental health data yet.',
+        'summaryVersion': 1,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      'profileSummaryMeta': {
+        'lastGeneratedAt': FieldValue.serverTimestamp(),
+        'journalLatestAt': null,
+        'moodLatestAt': null,
+        'questionnaireLatestAt': null,
+      },
     });
 
     return user;
@@ -264,6 +283,9 @@ class AuthService {
             'fcmToken': '',
             'updatedAt': FieldValue.serverTimestamp(),
           });
+          // Also remove from fcm_tokens collection so the backend scheduler
+          // does not keep sending push notifications to this device after logout.
+          await _firestore.collection('fcm_tokens').doc(uid).delete();
         }
       } catch (_) {}
 

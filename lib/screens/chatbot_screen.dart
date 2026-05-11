@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/chat_message_model.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/chat_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/screens/chatbot/chat_history_screen.dart';
 
 // ============================================================================
 // ChatbotScreen  MindCare AI Companion conversation interface
-// Connects to ChatService (Gemini 2.5 Flash + emotion context pipeline)
+// Connects to ChatService (Gemini 3.1 Flash Lite Preview + emotion context pipeline)
 // ============================================================================
 class ChatbotScreen extends StatefulWidget {
   const ChatbotScreen({super.key});
@@ -348,33 +349,35 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   Widget _buildMessageBubble(ChatMessage msg) {
     final isUser = msg.isUser;
 
-    Widget bubble = Container(
-      constraints: BoxConstraints(
-        maxWidth: MediaQuery.of(context).size.width * 0.72,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: isUser ? _teal : Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(isUser ? 16 : 4),
-          topRight: Radius.circular(isUser ? 4 : 16),
-          bottomLeft: const Radius.circular(16),
-          bottomRight: const Radius.circular(16),
+    Widget bubble = SelectionArea(
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.72,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.07),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isUser ? _teal : Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(isUser ? 16 : 4),
+            topRight: Radius.circular(isUser ? 4 : 16),
+            bottomLeft: const Radius.circular(16),
+            bottomRight: const Radius.circular(16),
           ),
-        ],
-      ),
-      child: Text(
-        msg.text,
-        style: TextStyle(
-          color: isUser ? Colors.white : const Color(0xFF212121),
-          fontSize: 14.5,
-          height: 1.45,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.07),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          msg.text,
+          style: TextStyle(
+            color: isUser ? Colors.white : const Color(0xFF212121),
+            fontSize: 14.5,
+            height: 1.45,
+          ),
         ),
       ),
     );

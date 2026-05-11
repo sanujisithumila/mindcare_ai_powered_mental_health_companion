@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/chat_message_model.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/chat_service.dart';
 
 // ============================================================================
@@ -81,22 +83,21 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
   }
 
   Future<void> _confirmDelete(ChatSessionSummary session) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete this chat?'),
-        content: const Text(
-          'This conversation will be permanently removed from your history.',
-        ),
+        title: Text(l10n.chatbotDeleteTitle),
+        content: Text(l10n.chatbotDeleteContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(l10n.chatbotDeleteButton, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -110,6 +111,12 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
   Widget _buildSessionCard(ChatSessionSummary session) {
     final color = _emotionColor(session.dominantEmotion);
     final emoji = _emotionEmoji(session.dominantEmotion);
+    final topic = session.sessionTopic.trim().isNotEmpty
+        ? session.sessionTopic.trim()
+        : (session.topics.isNotEmpty ? session.topics.first : session.title);
+    final summaryText = session.sessionSummary.trim().isNotEmpty
+        ? session.sessionSummary.trim()
+        : session.preview;
 
     return Dismissible(
       key: Key(session.sessionId),
@@ -199,7 +206,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              '${session.messageCount} msgs',
+                              '${session.messageCount} ${AppLocalizations.of(context)!.chatHistoryMsgs}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: _teal,
@@ -211,7 +218,18 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        session.preview,
+                        session.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1E3A5F),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        summaryText,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -245,6 +263,30 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          if (topic.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF2F7FB),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFD5E3EF),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                topic,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF0E365E),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],
@@ -265,22 +307,23 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
         backgroundColor: _tealDark,
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Chat History',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              l10n.chatHistoryTitle,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             Text(
-              'Your past AI conversations',
-              style: TextStyle(fontSize: 11, color: Colors.white70),
+              l10n.chatHistorySubtitle,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
         ),
@@ -315,19 +358,19 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const Text(
-                    'No conversations yet',
-                    style: TextStyle(
+                  Text(
+                    l10n.chatHistoryNoConversations,
+                    style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF424242),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Start chatting with MindCare AI\nto see your history here.',
+                  Text(
+                    l10n.chatHistoryStartChatting,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 32),
                   ElevatedButton.icon(
@@ -343,7 +386,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
                       ),
                     ),
                     icon: const Icon(Icons.chat_bubble_outline_rounded),
-                    label: const Text('Start a conversation'),
+                    label: Text(l10n.chatHistoryStartConversation),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -516,6 +559,7 @@ class _ChatSessionDetailScreenState extends State<_ChatSessionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final dateStr = DateFormat(
       'EEEE, MMMM d, yyyy',
     ).format(widget.session.createdAt);
@@ -528,9 +572,9 @@ class _ChatSessionDetailScreenState extends State<_ChatSessionDetailScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Past Conversation',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            Text(
+              l10n.chatHistoryPastConversation,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             Text(
               dateStr,
@@ -547,7 +591,7 @@ class _ChatSessionDetailScreenState extends State<_ChatSessionDetailScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '${widget.session.messageCount} messages',
+              '${widget.session.messageCount} ${l10n.chatHistoryMessages}',
               style: const TextStyle(fontSize: 11, color: Colors.white),
             ),
           ),
@@ -570,6 +614,53 @@ class _ChatSessionDetailScreenState extends State<_ChatSessionDetailScreen> {
           }
           return Column(
             children: [
+              if (widget.session.sessionSummary.trim().isNotEmpty ||
+                  widget.session.sessionTopic.trim().isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFDDE7F1)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Session Summary',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0E365E),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.session.sessionSummary.isNotEmpty
+                            ? widget.session.sessionSummary
+                            : widget.session.preview,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: Color(0xFF425466),
+                        ),
+                      ),
+                      if (widget.session.sessionTopic.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Chip(
+                            label: Text(widget.session.sessionTopic),
+                            backgroundColor: const Color(0xFFEAF7F4),
+                            side: BorderSide.none,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               // Read-only banner
               Container(
                 width: double.infinity,

@@ -1,14 +1,37 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/chat_message_model.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/components/shared/mascot_video_avatar.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/therapist_model.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/video_model.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/booking/therapist_detail_screen.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/screens/resources/video_player_screen.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/chat_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chatbot_launch_service.dart';
 
 class ChatbotScreen extends StatefulWidget {
-  const ChatbotScreen({super.key});
+  final String? initialPrompt;
+
+  const ChatbotScreen({super.key, this.initialPrompt});
 
   @override
   State<ChatbotScreen> createState() => _ChatbotScreenState();
+}
+
+class _RecommendationAnchor {
+  final String responseId;
+  final List<Map<String, dynamic>> counselors;
+  final List<Map<String, dynamic>> resources;
+
+  const _RecommendationAnchor({
+    required this.responseId,
+    required this.counselors,
+    required this.resources,
+  });
 }
 
 class _ChatbotScreenState extends State<ChatbotScreen>
@@ -32,9 +55,11 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   bool _showScopeDisclaimer = false;
   bool _showConsentReminder = false;
   List<String> _dynamicSuggestions = const [];
-  List<Map<String, dynamic>> _recommendedCounselors = const [];
-  List<Map<String, dynamic>> _recommendedResources = const [];
+  final List<_RecommendationAnchor> _recommendationAnchors = [];
+  final Set<String> _crisisAnchorIds = <String>{};
+  Map<String, dynamic>? _lastBookedCounsellor;
   final Set<String> _ratedMessageIds = <String>{};
+  final Set<String> _typedMessageIds = <String>{};
   ToneMode _selectedTone = ToneMode.friendly;
 
   // Voice input
@@ -44,18 +69,41 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // Crisis helplines banner
   bool _showHelplines = false;
+  bool _isOpeningGreetingTyping = false;
+  String? _pendingAutoPrompt;
+  bool _skipIntroForLaunch = false;
+  bool _skipGreetingForLaunch = false;
+
+  static const List<Map<String, String>> _crisisHelplines = [
+    {
+      'name': 'National Mental Health Helpline',
+      'number': '1926',
+      'tel': 'tel:1926',
+    },
+    {'name': 'CCC Mental Health Helpline', 'number': '1333', 'tel': 'tel:1333'},
+    {'name': 'Sumithrayo', 'number': '0112682535', 'tel': 'tel:0112682535'},
+  ];
 
   // Crisis keywords — mirrors chat_service.dart
   static const List<String> _crisisKeywords = [
     'suicide',
     'kill myself',
     'end my life',
+    'ending my life',
     'want to die',
+    'goodbye forever',
+    'don\'t want to live',
+    'do not want to live',
+    'self harm',
     'self-harm',
     'hurt myself',
+    'hurting myself',
     'helpline',
     'crisis',
     'hopeless',
+    'everything feels pointless',
+    'nothing matters anymore',
+    'alone and depressed',
     'no reason to live',
   ];
 
@@ -95,10 +143,25 @@ class _ChatbotScreenState extends State<ChatbotScreen>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _introCtrl, curve: Curves.easeOutCubic));
 
-    // Play intro, then start session
-    _introCtrl.forward().then((_) {
-      Future.delayed(const Duration(milliseconds: 1200), _beginSession);
-    });
+    if (widget.initialPrompt != null &&
+        widget.initialPrompt!.trim().isNotEmpty) {
+      _pendingAutoPrompt = widget.initialPrompt!.trim();
+    } else {
+      final launchRequest = ChatbotLaunchService.consumeLaunchRequest();
+      _pendingAutoPrompt = launchRequest.prompt;
+      _skipIntroForLaunch = launchRequest.skipIntro;
+      _skipGreetingForLaunch = launchRequest.skipGreeting;
+    }
+
+    if (_skipIntroForLaunch) {
+      _showIntro = false;
+      Future.microtask(_beginSession);
+    } else {
+      // Play intro, then start session
+      _introCtrl.forward().then((_) {
+        Future.delayed(const Duration(milliseconds: 1200), _beginSession);
+      });
+    }
 
     // Initialise speech
     _initSpeech();
@@ -133,9 +196,11 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   Future<void> _toggleVoice() async {
     if (!_speechAvailable) {
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Microphone not available on this device'),
+        SnackBar(
+          content: Text(l10n.chatbotMicrophoneUnavailable),
+          backgroundColor: const Color(0xFFF2C94C),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -167,25 +232,68 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     return _crisisKeywords.any((kw) => lower.contains(kw));
   }
 
+  String _normalizePhoneNumber(String raw) {
+    var value = raw.trim();
+    if (value.startsWith('tel:')) {
+      value = value.substring(4);
+    }
+    return value.replaceAll(RegExp(r'[^0-9+]'), '');
+  }
+
   Future<void> _callHelpline(String tel) async {
-    final uri = Uri.parse(tel);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+    final number = _normalizePhoneNumber(tel);
+    final uri = Uri(scheme: 'tel', path: number);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not open dialer for $number'),
+            backgroundColor: const Color(0xFFF2C94C),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open dialer for $number'),
+          backgroundColor: const Color(0xFFF2C94C),
+        ),
+      );
     }
   }
 
   Future<void> _beginSession() async {
+    var greeting = "Hi there, I'm glad you're here. How are you feeling today?";
     try {
       await _chatService.startSession().timeout(
         const Duration(seconds: 6),
         onTimeout: () {},
       );
+      greeting = await _chatService.getOpeningGreeting();
+    } catch (_) {
+      // Session init failed — still dismiss intro so screen isn't stuck
+    }
+    if (!mounted) return;
+    setState(() {
+      _messages.clear();
+      _typedMessageIds.clear();
+      _showIntro = false;
+      _sessionStarted = true;
+      _showConsentReminder = true;
+      _isOpeningGreetingTyping = !_skipGreetingForLaunch;
+    });
 
-      final greeting = await _chatService.getOpeningGreeting();
+    if (!_skipGreetingForLaunch) {
+      await Future.delayed(const Duration(milliseconds: 1400));
       if (!mounted) return;
-      _messages
-        ..clear()
-        ..add(
+      setState(() {
+        _isOpeningGreetingTyping = false;
+        _messages.add(
           ChatMessage(
             role: 'model',
             text: greeting,
@@ -193,16 +301,17 @@ class _ChatbotScreenState extends State<ChatbotScreen>
             messageId: 'm_${DateTime.now().millisecondsSinceEpoch}',
           ),
         );
-    } catch (_) {
-      // Session init failed — still dismiss intro so screen isn't stuck
+      });
+      _scrollToBottom();
     }
-    if (!mounted) return;
-    setState(() {
-      _showIntro = false;
-      _sessionStarted = true;
-      _showConsentReminder = true;
-    });
-    _scrollToBottom();
+
+    final autoPrompt = _pendingAutoPrompt;
+    _pendingAutoPrompt = null;
+    if (autoPrompt != null && autoPrompt.trim().isNotEmpty) {
+      await Future.delayed(const Duration(milliseconds: 180));
+      if (!mounted) return;
+      await _sendQuickMessage(autoPrompt);
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -220,11 +329,63 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   Future<void> _openSession(ChatSessionSummary session) async {
     final msgs = await _chatService.loadSessionMessages(session.sessionId);
+    final uiState = await _chatService.loadSessionUiState(session.sessionId);
     if (!mounted) return;
     setState(() {
       _messages
         ..clear()
         ..addAll(msgs);
+      _typedMessageIds
+        ..clear()
+        ..addAll(
+          msgs
+              .where((m) => !m.isUser && m.messageId != null)
+              .map((m) => m.messageId!),
+        );
+      _recommendationAnchors.clear();
+      final persistedAnchors =
+          (uiState['recommendationAnchors'] as List?)
+              ?.map((e) => Map<String, dynamic>.from(e as Map))
+              .toList() ??
+          const <Map<String, dynamic>>[];
+      for (final anchor in persistedAnchors) {
+        final responseId = (anchor['responseId'] ?? '').toString();
+        if (responseId.isEmpty) continue;
+        _recommendationAnchors.add(
+          _RecommendationAnchor(
+            responseId: responseId,
+            counselors: List<Map<String, dynamic>>.from(
+              (anchor['counselors'] as List?)
+                      ?.map((e) => Map<String, dynamic>.from(e as Map))
+                      .toList() ??
+                  const <Map<String, dynamic>>[],
+            ),
+            resources: List<Map<String, dynamic>>.from(
+              (anchor['resources'] as List?)
+                      ?.map((e) => Map<String, dynamic>.from(e as Map))
+                      .toList() ??
+                  const <Map<String, dynamic>>[],
+            ),
+          ),
+        );
+      }
+      _crisisAnchorIds
+        ..clear()
+        ..addAll(
+          List<String>.from(uiState['crisisAnchorIds'] as List? ?? const []),
+        );
+      for (final m in msgs.where((m) => m.isCrisisResponse)) {
+        if (m.messageId != null) {
+          _crisisAnchorIds.add(m.messageId!);
+        }
+      }
+      _showHelplines =
+          ((uiState['showHelplines'] as bool?) ?? false) ||
+          _crisisAnchorIds.isNotEmpty;
+      final booked = uiState['lastBookedCounsellor'];
+      _lastBookedCounsellor = booked is Map
+          ? Map<String, dynamic>.from(booked)
+          : null;
       _showHistory = false;
     });
     _scrollToBottom();
@@ -245,12 +406,15 @@ class _ChatbotScreenState extends State<ChatbotScreen>
             messageId: 'm_${DateTime.now().millisecondsSinceEpoch}',
           ),
         );
+      _typedMessageIds.clear();
       _showHistory = false;
       _showScopeDisclaimer = false;
       _showConsentReminder = true;
       _dynamicSuggestions = const [];
-      _recommendedCounselors = const [];
-      _recommendedResources = const [];
+      _recommendationAnchors.clear();
+      _crisisAnchorIds.clear();
+      _lastBookedCounsellor = null;
+      _showHelplines = false;
     });
     _scrollToBottom();
   }
@@ -279,6 +443,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // ── Messaging ─────────────────────────────────────────────────────────────
   Future<void> _send() async {
+    final l10n = AppLocalizations.of(context)!;
     final text = _inputCtrl.text.trim();
     if (text.isEmpty || _isLoading) return;
 
@@ -299,23 +464,57 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
     try {
       final result = await _chatService.sendMessage(text);
+      await _chatService.persistSessionUiState(result: result);
       if (!mounted) return;
-      setState(() {
-        _messages.add(
-          ChatMessage(
-            role: 'model',
-            text: result.reply,
-            timestamp: DateTime.now(),
-            messageId: result.responseId,
-          ),
-        );
-        _showHelplines = result.isTier1Crisis || result.isTier2Crisis;
-        _showScopeDisclaimer = result.showScopeDisclaimer;
-        _showConsentReminder = result.showConsentReminder;
-        _dynamicSuggestions = result.suggestions;
-        _recommendedCounselors = result.recommendedCounselors;
-        _recommendedResources = result.recommendedResources;
-      });
+      final replyMessages = result.replyMessages.isEmpty
+          ? <String>[result.reply]
+          : result.replyMessages;
+
+      for (var i = 0; i < replyMessages.length; i++) {
+        if (!mounted) return;
+        setState(() {
+          _messages.add(
+            ChatMessage(
+              role: 'model',
+              text: replyMessages[i],
+              timestamp: DateTime.now(),
+              messageId: i == 0 ? result.responseId : null,
+              isCrisisResponse:
+                  i == 0 && (result.isTier1Crisis || result.isTier2Crisis),
+            ),
+          );
+          if (i == replyMessages.length - 1) {
+            if (result.isTier1Crisis || result.isTier2Crisis) {
+              _showHelplines = true;
+              if (result.responseId != null) {
+                _crisisAnchorIds.add(result.responseId!);
+              }
+            }
+            _showScopeDisclaimer = result.showScopeDisclaimer;
+            _showConsentReminder = result.showConsentReminder;
+            _dynamicSuggestions = result.suggestions;
+            if (result.responseId != null &&
+                (result.recommendedCounselors.isNotEmpty ||
+                    result.recommendedResources.isNotEmpty)) {
+              _recommendationAnchors.removeWhere(
+                (a) => a.responseId == result.responseId,
+              );
+              _recommendationAnchors.add(
+                _RecommendationAnchor(
+                  responseId: result.responseId!,
+                  counselors: result.recommendedCounselors,
+                  resources: result.recommendedResources,
+                ),
+              );
+            }
+            _lastBookedCounsellor = result.lastBookedCounsellor;
+          }
+        });
+        _scrollToBottom();
+        if (i < replyMessages.length - 1) {
+          await Future.delayed(const Duration(milliseconds: 800));
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -323,8 +522,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
           ChatMessage(
             role: 'model',
             text:
-                'I\'m having trouble connecting right now. '
-                'Please try again in a moment.',
+                l10n.chatbotConnectionError,
             timestamp: DateTime.now(),
           ),
         );
@@ -347,10 +545,23 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     });
   }
 
+  String _formatMessageTime(DateTime timestamp) {
+    final hour = timestamp.hour.toString().padLeft(2, '0');
+    final minute = timestamp.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
   // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.pushNamedAndRemoveUntil(context, '/main', (_) => false);
+        }
+      },
+      child: Scaffold(
       backgroundColor: _bg,
       appBar: _buildAppBar(),
       body: Stack(
@@ -360,7 +571,6 @@ class _ChatbotScreenState extends State<ChatbotScreen>
               Expanded(child: _buildMessageList()),
               if (_showConsentReminder) _buildConsentReminder(),
               if (_showScopeDisclaimer) _buildScopeDisclaimer(),
-              if (_isLoading) _buildTypingIndicator(),
               _buildInputBar(),
             ],
           ),
@@ -368,17 +578,34 @@ class _ChatbotScreenState extends State<ChatbotScreen>
           if (_showHistory) _buildHistoryPanel(),
         ],
       ),
+      ),
     );
   }
 
   // ── AppBar ────────────────────────────────────────────────────────────────
   PreferredSizeWidget _buildAppBar() {
+    final l10n = AppLocalizations.of(context)!;
     return AppBar(
       elevation: 0,
       backgroundColor: _navy,
       foregroundColor: Colors.white,
       titleSpacing: 8,
       centerTitle: false,
+      automaticallyImplyLeading: false,
+      leading: Navigator.canPop(context)
+          ? IconButton(
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              onPressed: () => Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/main',
+                (_) => false,
+              ),
+            )
+          : null,
       title: Row(
         children: [
           // Pulsing animated bot avatar
@@ -410,10 +637,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   CircleAvatar(
                     radius: 16,
                     backgroundColor: _teal.withValues(alpha: 0.25),
-                    child: Image.asset(
-                      'assets/images/App_Logo.png',
-                      height: 22,
-                    ),
+                    child: const MascotVideoAvatar(size: 32),
                   ),
                 ],
               );
@@ -439,30 +663,51 @@ class _ChatbotScreenState extends State<ChatbotScreen>
           : [
               IconButton(
                 icon: const Icon(Icons.history_rounded),
-                tooltip: 'Past conversations',
+                tooltip: l10n.chatbotHistoryTooltip,
                 onPressed: _showHistory
                     ? () => setState(() => _showHistory = false)
                     : _loadHistory,
               ),
               PopupMenuButton<ToneMode>(
-                tooltip: 'Select tone',
+                tooltip: l10n.chatbotSelectToneTooltip,
                 initialValue: _selectedTone,
                 onSelected: (mode) {
                   setState(() => _selectedTone = mode);
                   _chatService.setToneMode(mode);
+                  final toneLabel = switch (mode) {
+                    ToneMode.friendly => l10n.chatbotToneFriendly,
+                    ToneMode.counselor => l10n.chatbotToneCounselor,
+                    ToneMode.motivational => l10n.chatbotToneMotivational,
+                  };
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger
+                    ..hideCurrentMaterialBanner()
+                    ..showMaterialBanner(
+                      MaterialBanner(
+                        content: Text('${l10n.chatbotToneSwitchedPrefix} $toneLabel'),
+                        backgroundColor: const Color(0xFFEAF4F7),
+                        leading: const Icon(Icons.tune_rounded),
+                        actions: [
+                          TextButton(
+                            onPressed: messenger.hideCurrentMaterialBanner,
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: ToneMode.friendly,
-                    child: Text('Friendly'),
+                    child: Text(l10n.chatbotToneFriendly),
                   ),
                   PopupMenuItem(
                     value: ToneMode.counselor,
-                    child: Text('Counselor'),
+                    child: Text(l10n.chatbotToneCounselor),
                   ),
                   PopupMenuItem(
                     value: ToneMode.motivational,
-                    child: Text('Motivational'),
+                    child: Text(l10n.chatbotToneMotivational),
                   ),
                 ],
                 icon: const Icon(Icons.tune_rounded),
@@ -470,7 +715,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
               if (_sessionStarted)
                 IconButton(
                   icon: const Icon(Icons.add_comment_rounded),
-                  tooltip: 'New chat',
+                  tooltip: l10n.chatbotNewChatTooltip,
                   onPressed: _startNewChat,
                 ),
             ],
@@ -479,6 +724,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // ── Logo Intro (friend sliding in from below) ────────────────────────────
   Widget _buildLogoIntro() {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       color: _navy,
       child: FadeTransition(
@@ -507,8 +753,8 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                       ],
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Image.asset('assets/images/App_Logo.png'),
+                      padding: const EdgeInsets.all(12),
+                      child: const MascotVideoAvatar(size: 108),
                     ),
                   ),
                 ),
@@ -533,7 +779,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  "I'm here for you \u2014 always.",
+                  l10n.chatbotHereForYou,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
                     fontSize: 15,
@@ -552,48 +798,494 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   // ── Message list ──────────────────────────────────────────────────────────
   Widget _buildMessageList() {
     if (_messages.isEmpty && _sessionStarted) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 52,
-                color: _teal.withValues(alpha: 0.4),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'How are you feeling today?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: _navy,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "I'm here to listen, support, and help you find clarity.",
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
-              ),
-            ],
-          ),
-        ),
-      );
+      return const SizedBox.shrink();
     }
+    final showTyping = _isLoading || _isOpeningGreetingTyping;
+    var extraCount = 0;
+    if (showTyping) extraCount++;
+
     return ListView.builder(
       controller: _scrollCtrl,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: _messages.length,
-      itemBuilder: (context, i) => _buildBubble(_messages[i]),
+      itemCount: _messages.length + extraCount,
+      itemBuilder: (context, i) {
+        // typing indicator at the very end
+        if (showTyping && i == _messages.length) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _buildTypingIndicator(),
+          );
+        }
+
+        final msg = _messages[i];
+        Widget content;
+        if (msg.isUser || msg.messageId == null) {
+          content = _buildBubble(msg);
+        } else {
+          _RecommendationAnchor? anchor;
+          for (final item in _recommendationAnchors) {
+            if (item.responseId == msg.messageId) {
+              anchor = item;
+              break;
+            }
+          }
+          final children = <Widget>[_buildBubble(msg)];
+          if (anchor != null) {
+            children.add(
+              _buildInlineRecommendationCards(
+                counselors: anchor.counselors,
+                resources: anchor.resources,
+              ),
+            );
+          }
+          final showAnchoredCrisis =
+              _showHelplines && _crisisAnchorIds.contains(msg.messageId);
+          if (showAnchoredCrisis) {
+            children.add(_buildCrisisCards());
+          }
+          content = children.length == 1
+              ? children.first
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                );
+        }
+
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(
+            msg.messageId ?? '${msg.timestamp.microsecondsSinceEpoch}_$i',
+          ),
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: Duration(milliseconds: msg.isUser ? 240 : 320),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, 12 * (1 - value)),
+                child: child,
+              ),
+            );
+          },
+          child: content,
+        );
+      },
+    );
+  }
+
+  Widget _buildCrisisCards() {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF5F5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8B4B4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.favorite_rounded, color: Color(0xFFE57373), size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.chatbotYouAreNotAlone,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0E365E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.chatbotImmediateDanger,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF5F2A2A),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ..._crisisHelplines.map((h) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _helplineCard(
+                h['name'] ?? '',
+                h['number'] ?? '',
+                h['tel'] ?? '',
+              ),
+            );
+          }),
+          if (_lastBookedCounsellor != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _openLastBookedCounsellor,
+                  icon: const Icon(Icons.support_agent_rounded, size: 16),
+                  label: Text(l10n.chatbotContactCounsellor),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _navy,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openRecommendedVideo(Map<String, dynamic> item) async {
+    final nested = item['resource'];
+    final source = nested is Map
+        ? <String, dynamic>{...item, ...Map<String, dynamic>.from(nested)}
+        : item;
+
+    final rawUrl =
+      (source['youtubeUrl'] ??
+          source['youtube_url'] ??
+          source['youtubeURL'] ??
+          source['videoUrl'] ??
+          source['video_url'] ??
+          source['videoLink'] ??
+          source['video_link'] ??
+          source['url'] ??
+          source['link'] ??
+          '')
+        .toString()
+        .trim();
+    final rawVideoId =
+      (source['videoId'] ?? source['video_id'] ?? source['youtubeId'] ?? '')
+      .toString()
+      .trim();
+    final resolvedYoutubeUrl = rawUrl.isNotEmpty
+      ? rawUrl
+      : (rawVideoId.isNotEmpty
+          ? 'https://www.youtube.com/watch?v=$rawVideoId'
+          : '');
+
+    final video = VideoModel(
+      id: (source['id'] ?? source['videoId'] ?? '').toString(),
+      title: (source['title'] ?? 'Recommended Video').toString(),
+      description: (source['description'] ?? '').toString(),
+      youtubeUrl: resolvedYoutubeUrl,
+      thumbnailUrl: (source['thumbnail'] ?? source['thumbnailUrl'] ?? '')
+          .toString(),
+      category: (source['category'] ?? 'wellness').toString(),
+      durationSeconds: (source['durationSeconds'] as num?)?.toInt() ?? 0,
+      createdAt: DateTime.now(),
+      isActive: true,
+      order: 1,
+    );
+    if (video.youtubeUrl.isEmpty || video.videoId.isEmpty) return;
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => VideoPlayerScreen(video: video)),
+    );
+  }
+
+  Future<void> _openRecommendedCounsellor(Map<String, dynamic> item) async {
+    final profileId = (item['profileId'] ?? item['id'] ?? '').toString().trim();
+    Map<String, dynamic> merged = Map<String, dynamic>.from(item);
+    if (profileId.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('counselors')
+            .doc(profileId)
+            .get();
+        if (doc.exists) {
+          merged = {'id': doc.id, ...doc.data()!, ...merged};
+        }
+      } catch (_) {
+        // Keep local recommendation payload as fallback.
+      }
+    }
+    final therapist = Therapist.fromMap({'id': profileId, ...merged});
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TherapistDetailScreen(therapist: therapist),
+      ),
+    );
+  }
+
+  Future<void> _openLastBookedCounsellor() async {
+    final counsellor = _lastBookedCounsellor;
+    if (counsellor == null) return;
+    await _openRecommendedCounsellor(counsellor);
+  }
+
+  Widget _buildInlineRecommendationCards({
+    required List<Map<String, dynamic>> counselors,
+    required List<Map<String, dynamic>> resources,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final video = resources.isNotEmpty ? resources.first : null;
+    final counsellor = counselors.isNotEmpty ? counselors.first : null;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _teal.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.chatbotRecommendedForYou,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _navy,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (video != null) _buildThinVideoCard(video, l10n),
+          if (video != null && counsellor != null) const SizedBox(height: 8),
+          if (counsellor != null) _buildThinCounsellorCard(counsellor, l10n),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildThinVideoCard(Map<String, dynamic> video, AppLocalizations l10n) {
+    final thumbnail = (video['thumbnail'] ?? video['thumbnailUrl'] ?? '')
+        .toString();
+    final title = (video['title'] ?? 'Recommended video').toString();
+    final desc = (video['description'] ?? '').toString();
+
+    return InkWell(
+      onTap: () => _openRecommendedVideo(video),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFF),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _teal.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: thumbnail.isNotEmpty
+                  ? Image.network(
+                      thumbnail,
+                      width: 56,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 56,
+                        height: 40,
+                        color: _lavender,
+                        child: const Icon(
+                          Icons.video_library_outlined,
+                          size: 16,
+                        ),
+                      ),
+                    )
+                  : Container(
+                      width: 56,
+                      height: 40,
+                      color: _lavender,
+                      child: const Icon(Icons.video_library_outlined, size: 16),
+                    ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _navy,
+                    ),
+                  ),
+                  if (desc.isNotEmpty)
+                    Text(
+                      desc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () => _openRecommendedVideo(video),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(54, 30),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                backgroundColor: _teal,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(l10n.chatbotPlay, style: const TextStyle(fontSize: 11)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildThinCounsellorCard(Map<String, dynamic> counsellor, AppLocalizations l10n) {
+    final name = (counsellor['name'] ?? 'Counsellor').toString();
+    final specialization =
+        (counsellor['specialization'] ?? counsellor['specialisation'] ?? '')
+            .toString();
+    final desc = (counsellor['description'] ?? '').toString();
+
+    return InkWell(
+      onTap: () => _openRecommendedCounsellor(counsellor),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFF),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _teal.withValues(alpha: 0.22)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: _teal.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.person_outline_rounded,
+                size: 18,
+                color: _navy,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _navy,
+                    ),
+                  ),
+                  if (specialization.isNotEmpty)
+                    Text(
+                      specialization,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                  if (desc.isNotEmpty)
+                    Text(
+                      desc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () => _openRecommendedCounsellor(counsellor),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(88, 30),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                backgroundColor: _navy,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(l10n.chatbotBookSession, style: const TextStyle(fontSize: 11)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildBubble(ChatMessage msg) {
     final isUser = msg.isUser;
+    final shouldShowFeedback =
+        !isUser &&
+        msg.messageId != null &&
+        !_ratedMessageIds.contains(msg.messageId) &&
+        msg.text.trim().split(RegExp(r'\s+')).length >= 35;
+    final bubbleChild = SelectionArea(
+      child: isUser
+          ? Text(
+              msg.text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                height: 1.45,
+              ),
+            )
+          : _TypewriterText(
+              text: msg.text,
+              animate:
+                  msg.messageId != null &&
+                  !_typedMessageIds.contains(msg.messageId) &&
+                  msg.text.length <= 280,
+              speed: const Duration(milliseconds: 16),
+              style: const TextStyle(color: _navy, fontSize: 15, height: 1.45),
+              onCompleted: () {
+                if (msg.messageId == null || !mounted) return;
+                setState(() {
+                  _typedMessageIds.add(msg.messageId!);
+                });
+              },
+            ),
+    );
     return Column(
       crossAxisAlignment: isUser
           ? CrossAxisAlignment.end
@@ -626,26 +1318,17 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   ? null
                   : Border.all(color: _teal.withValues(alpha: 0.15), width: 1),
             ),
-            child: Text(
-              msg.text,
-              style: TextStyle(
-                color: isUser ? Colors.white : _navy,
-                fontSize: 15,
-                height: 1.45,
-              ),
-            ),
+            child: bubbleChild,
           ),
         ),
-        if (!isUser &&
-            msg.messageId != null &&
-            !_ratedMessageIds.contains(msg.messageId))
+        if (shouldShowFeedback)
           Padding(
             padding: const EdgeInsets.only(left: 8, top: 2, bottom: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Helpful?',
+                  AppLocalizations.of(context)!.chatbotHelpful,
                   style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                 ),
                 const SizedBox(width: 8),
@@ -663,11 +1346,26 @@ class _ChatbotScreenState extends State<ChatbotScreen>
               ],
             ),
           ),
+        Padding(
+          padding: EdgeInsets.only(
+            left: isUser ? 0 : 8,
+            right: isUser ? 8 : 0,
+            bottom: 2,
+          ),
+          child: Align(
+            alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+            child: Text(
+              _formatMessageTime(msg.timestamp),
+              style: TextStyle(fontSize: 10, color: Colors.grey.shade400),
+            ),
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildConsentReminder() {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.all(10),
@@ -680,10 +1378,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         children: [
           const Icon(Icons.info_outline_rounded, size: 16, color: _navy),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
-              'By continuing, you agree this AI chat is for emotional support, not medical care.',
-              style: TextStyle(fontSize: 12, color: _navy),
+              l10n.chatbotConsentText,
+              style: const TextStyle(fontSize: 12, color: _navy),
             ),
           ),
           TextButton(
@@ -700,6 +1398,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   }
 
   Widget _buildScopeDisclaimer() {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.all(10),
@@ -712,10 +1411,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         children: [
           const Icon(Icons.health_and_safety_outlined, size: 16, color: _navy),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
-              'I can support and guide you, but I cannot replace a licensed therapist or emergency services.',
-              style: TextStyle(fontSize: 12, color: _navy),
+              l10n.chatbotScopeText,
+              style: const TextStyle(fontSize: 12, color: _navy),
             ),
           ),
           InkWell(
@@ -729,34 +1428,38 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // ── Typing indicator ──────────────────────────────────────────────────────
   Widget _buildTypingIndicator() {
-    return Padding(
-      padding: const EdgeInsets.only(left: 24, bottom: 8),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: _teal.withValues(alpha: 0.12),
-            child: Image.asset('assets/images/App_Logo.png', height: 15),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _teal.withValues(alpha: 0.2)),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 0, bottom: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: _teal.withValues(alpha: 0.12),
+              child: const MascotVideoAvatar(size: 22),
             ),
-            child: Row(
-              children: [
-                _dot(0),
-                const SizedBox(width: 4),
-                _dot(150),
-                const SizedBox(width: 4),
-                _dot(300),
-              ],
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _teal.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  _dot(0),
+                  const SizedBox(width: 4),
+                  _dot(150),
+                  const SizedBox(width: 4),
+                  _dot(300),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -779,76 +1482,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // ── Input bar ─────────────────────────────────────────────────────────────
   Widget _buildInputBar() {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Crisis helpline cards (shown when crisis keywords detected) ────
-        if (_showHelplines)
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.favorite_rounded,
-                      color: Color(0xFFE57373),
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    const Expanded(
-                      child: Text(
-                        'You\'re not alone. Reach out anytime:',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0E365E),
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => setState(() => _showHelplines = false),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 16,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _helplineCard(
-                        'iCall',
-                        '9152987821',
-                        Icons.phone_rounded,
-                        const Color(0xFF26A69A),
-                        const Color(0xFFE8F5F3),
-                        'tel:9152987821',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _helplineCard(
-                        'Vandrevala',
-                        '1860-2662-345',
-                        Icons.support_agent_rounded,
-                        const Color(0xFF4A90E2),
-                        const Color(0xFFEBF3FD),
-                        'tel:18602662345',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-
         if (_dynamicSuggestions.isNotEmpty)
           SizedBox(
             height: 44,
@@ -866,30 +1503,6 @@ class _ChatbotScreenState extends State<ChatbotScreen>
               },
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemCount: _dynamicSuggestions.length,
-            ),
-          ),
-
-        if (_recommendedCounselors.isNotEmpty ||
-            _recommendedResources.isNotEmpty)
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_recommendedCounselors.isNotEmpty)
-                  _buildRecommendationStrip(
-                    title: 'Counselors you can consider',
-                    items: _recommendedCounselors,
-                    icon: Icons.support_agent_rounded,
-                  ),
-                if (_recommendedResources.isNotEmpty)
-                  _buildRecommendationStrip(
-                    title: 'Helpful resources',
-                    items: _recommendedResources,
-                    icon: Icons.video_library_outlined,
-                  ),
-              ],
             ),
           ),
 
@@ -945,8 +1558,8 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
                     hintText: _isListening
-                        ? 'Listening…'
-                        : 'Share what\'s on your mind…',
+                        ? l10n.chatbotListeningHint
+                        : l10n.chatbotInputHint,
                     hintStyle: TextStyle(
                       color: Colors.grey.shade400,
                       fontSize: 14,
@@ -989,32 +1602,33 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
-  Widget _helplineCard(
-    String name,
-    String number,
-    IconData icon,
-    Color iconColor,
-    Color bgColor,
-    String tel,
-  ) {
-    return GestureDetector(
+  Widget _helplineCard(String name, String number, String tel) {
+    return InkWell(
       onTap: () => _callHelpline(tel),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: bgColor,
+          color: const Color(0xFFFFF5F5),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: iconColor.withValues(alpha: 0.3)),
+          border: Border.all(color: const Color(0xFFFFCDD2)),
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+            GestureDetector(
+              onTap: () => _callHelpline(tel),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF5350).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.phone_rounded,
+                  color: Color(0xFFEF5350),
+                  size: 14,
+                ),
               ),
-              child: Icon(icon, color: iconColor, size: 14),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -1023,17 +1637,18 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                 children: [
                   Text(
                     name,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: iconColor,
+                      color: Color(0xFF0E365E),
                     ),
                   ),
                   Text(
                     number,
                     style: const TextStyle(
                       fontSize: 10,
-                      color: Color(0xFF555555),
+                      color: Color(0xFFEF5350),
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -1045,6 +1660,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
+  // ignore: unused_element
   Widget _buildRecommendationStrip({
     required String title,
     required List<Map<String, dynamic>> items,
@@ -1106,6 +1722,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   // ── History panel ─────────────────────────────────────────────────────────
   Widget _buildHistoryPanel() {
+    final l10n = AppLocalizations.of(context)!;
     final filtered = _sessions.where((s) {
       if (_searchQuery.isEmpty) return true;
       return s.preview.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -1140,9 +1757,9 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                               size: 22,
                             ),
                             const SizedBox(width: 10),
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Past Conversations',
+                                l10n.chatbotPastConversations,
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
@@ -1157,9 +1774,9 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                                 color: Colors.white,
                                 size: 18,
                               ),
-                              label: const Text(
-                                'New',
-                                style: TextStyle(color: Colors.white),
+                              label: Text(
+                                l10n.chatbotNewChat,
+                                style: const TextStyle(color: Colors.white),
                               ),
                             ),
                           ],
@@ -1172,7 +1789,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                           controller: _searchCtrl,
                           onChanged: (v) => setState(() => _searchQuery = v),
                           decoration: InputDecoration(
-                            hintText: 'Search conversations…',
+                            hintText: l10n.chatbotSearchHint,
                             hintStyle: TextStyle(
                               fontSize: 13,
                               color: Colors.grey.shade400,
@@ -1203,7 +1820,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                             ? Center(
                                 child: Text(
                                   _sessions.isEmpty
-                                      ? 'No past conversations yet'
+                                      ? l10n.chatbotNoPastConversations
                                       : 'No results for "$_searchQuery"',
                                   style: TextStyle(
                                     color: Colors.grey.shade400,
@@ -1262,26 +1879,51 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                                       ),
                                       onSelected: (v) async {
                                         if (v == 'delete') {
-                                          await _chatService.deleteSession(
-                                            s.sessionId,
+                                          final confirmed = await showDialog<bool>(
+                                            context: context,
+                                            builder: (ctx) => AlertDialog(
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(16),
+                                              ),
+                                              title: Text(l10n.chatbotDeleteTitle),
+                                              content: Text(l10n.chatbotDeleteContent),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.pop(ctx, false),
+                                                  child: Text(l10n.cancel),
+                                                ),
+                                                TextButton(
+                                                  onPressed: () => Navigator.pop(ctx, true),
+                                                  child: Text(
+                                                    l10n.chatbotDeleteButton,
+                                                    style: const TextStyle(color: Colors.red),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           );
-                                          await _loadHistory();
+                                          if (confirmed == true) {
+                                            await _chatService.deleteSession(
+                                              s.sessionId,
+                                            );
+                                            await _loadHistory();
+                                          }
                                         }
                                       },
-                                      itemBuilder: (_) => [
-                                        const PopupMenuItem(
+                                        itemBuilder: (_) => [
+                                        PopupMenuItem(
                                           value: 'delete',
                                           child: Row(
                                             children: [
-                                              Icon(
+                                              const Icon(
                                                 Icons.delete_outline,
                                                 color: Colors.red,
                                                 size: 18,
                                               ),
-                                              SizedBox(width: 8),
+                                              const SizedBox(width: 8),
                                               Text(
-                                                'Delete',
-                                                style: TextStyle(
+                                                l10n.chatbotDeleteButton,
+                                                style: const TextStyle(
                                                   color: Colors.red,
                                                 ),
                                               ),
@@ -1327,5 +1969,79 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     if (diff.inDays == 1) return 'Yesterday';
     if (diff.inDays < 7) return '${diff.inDays}d ago';
     return '${dt.day}/${dt.month}/${dt.year}';
+  }
+}
+
+class _TypewriterText extends StatefulWidget {
+  final String text;
+  final bool animate;
+  final Duration speed;
+  final TextStyle style;
+  final VoidCallback? onCompleted;
+
+  const _TypewriterText({
+    required this.text,
+    required this.animate,
+    required this.speed,
+    required this.style,
+    this.onCompleted,
+  });
+
+  @override
+  State<_TypewriterText> createState() => _TypewriterTextState();
+}
+
+class _TypewriterTextState extends State<_TypewriterText> {
+  Timer? _timer;
+  String _visible = '';
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypewriterText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text || oldWidget.animate != widget.animate) {
+      _start();
+    }
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (!widget.animate) {
+      _visible = widget.text;
+      _index = widget.text.length;
+      return;
+    }
+
+    _visible = '';
+    _index = 0;
+    _timer = Timer.periodic(widget.speed, (timer) {
+      if (!mounted) return;
+      if (_index >= widget.text.length) {
+        timer.cancel();
+        widget.onCompleted?.call();
+        return;
+      }
+      setState(() {
+        _index += 1;
+        _visible = widget.text.substring(0, _index);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(_visible, style: widget.style);
   }
 }

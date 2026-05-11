@@ -1,78 +1,21 @@
-import 'dart:math';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/models/chat_message_model.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_context_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_crisis_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_emotionalization_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_knowledge_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_personalization_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_recommendation_service.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/services/chat_session_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/emotion_analysis_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/notification_service.dart';
 
-class ChatMessage {
-  final String role;
-  final String text;
-  final DateTime timestamp;
-  final String? messageId;
-  final EmotionProfile? userEmotion;
-  final int? classifiedStressLevel;
-
-  const ChatMessage({
-    required this.role,
-    required this.text,
-    required this.timestamp,
-    this.messageId,
-    this.userEmotion,
-    this.classifiedStressLevel,
-  });
-
-  bool get isUser => role == 'user';
-
-  Map<String, dynamic> toMap() => {
-    'role': role,
-    'text': text,
-    'timestamp': timestamp.millisecondsSinceEpoch,
-    'messageId': messageId,
-    'userEmotion': userEmotion?.toMap(),
-    'classifiedStressLevel': classifiedStressLevel,
-  };
-
-  factory ChatMessage.fromMap(Map<String, dynamic> m) {
-    return ChatMessage(
-      role: m['role'] ?? 'user',
-      text: m['text'] ?? '',
-      timestamp: DateTime.fromMillisecondsSinceEpoch(
-        (m['timestamp'] ?? 0) as int,
-      ),
-      messageId: m['messageId'] as String?,
-      userEmotion: m['userEmotion'] != null
-          ? EmotionProfile.fromMap(
-              Map<String, dynamic>.from(m['userEmotion'] as Map),
-            )
-          : null,
-      classifiedStressLevel: m['classifiedStressLevel'] != null
-          ? (m['classifiedStressLevel'] as num).toInt()
-          : null,
-    );
-  }
-}
-
-class ChatSessionSummary {
-  final String sessionId;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String preview;
-  final int messageCount;
-  final String dominantEmotion;
-
-  const ChatSessionSummary({
-    required this.sessionId,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.preview,
-    required this.messageCount,
-    required this.dominantEmotion,
-  });
-}
+export 'package:mindcare_ai_powered_mental_health_companion/services/chat_session_service.dart'
+    show ChatSessionSummary;
 
 enum ToneMode { friendly, counselor, motivational }
 
@@ -83,11 +26,14 @@ class ChatResult {
   final List<String> suggestions;
   final List<Map<String, dynamic>> recommendedCounselors;
   final List<Map<String, dynamic>> recommendedResources;
+  final Map<String, dynamic>? lastBookedCounsellor;
   final bool isTier1Crisis;
   final bool isTier2Crisis;
   final bool showScopeDisclaimer;
   final bool showConsentReminder;
   final String? responseId;
+
+  List<String> get replyMessages => [reply];
 
   const ChatResult({
     required this.reply,
@@ -96,6 +42,7 @@ class ChatResult {
     this.suggestions = const [],
     this.recommendedCounselors = const [],
     this.recommendedResources = const [],
+    this.lastBookedCounsellor,
     this.isTier1Crisis = false,
     this.isTier2Crisis = false,
     this.showScopeDisclaimer = false,
@@ -104,27 +51,38 @@ class ChatResult {
   });
 }
 
-class _CrisisAssessment {
-  final bool tier1;
-  final bool tier2;
-
-  const _CrisisAssessment({required this.tier1, required this.tier2});
-}
-
+/// ChatService - Main orchestrator that delegates to specialized services
+/// Responsibilities: Session lifecycle, AI model management, message orchestration
 class ChatService {
   static final ChatService _instance = ChatService._internal();
   factory ChatService() => _instance;
   ChatService._internal();
 
-  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? 'MISSING_KEY';
+  static String get _apiKey {
+    const fromDefine = String.fromEnvironment('GEMINI_API_KEY');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final fromDotEnv = dotenv.env['GEMINI_API_KEY']?.trim() ?? '';
+    if (fromDotEnv.isNotEmpty) return fromDotEnv;
+    return 'MISSING_KEY';
+  }
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  // Delegate services
+  late final ChatContextService _contextService = ChatContextService.instance;
+  late final ChatCrisisService _crisisService = ChatCrisisService.instance;
+  late final ChatKnowledgeService _knowledgeService =
+      ChatKnowledgeService.instance;
+  late final ChatRecommendationService _recommendationService =
+      ChatRecommendationService.instance;
+  late final ChatSessionService _sessionService = ChatSessionService.instance;
+  late final ChatPersonalizationService _personalizationService =
+      ChatPersonalizationService.instance;
+
   GenerativeModel? _model;
   ChatSession? _session;
-  String _activeModelName = 'gemini-2.5-flash';
-  static const String _fallbackModelName = 'gemini-2.5-flash';
+  String _activeModelName = 'gemini-3.1-flash-lite-preview';
 
   final List<ChatMessage> _history = [];
   List<ChatMessage> get history => List.unmodifiable(_history);
@@ -137,7 +95,12 @@ class ChatService {
   bool _sessionCrisisDetected = false;
   bool _scopeDisclaimerShown = false;
   bool _showConsentReminder = false;
-  int _userTurnCount = 0;
+
+  final List<Map<String, dynamic>> _uiRecommendationAnchors =
+      <Map<String, dynamic>>[];
+  final Set<String> _uiCrisisAnchorIds = <String>{};
+  bool _uiShowHelplines = false;
+  Map<String, dynamic>? _uiLastBookedCounsellor;
 
   ToneMode _toneMode = ToneMode.friendly;
   ToneMode get toneMode => _toneMode;
@@ -145,88 +108,35 @@ class ChatService {
   Map<String, dynamic> _userContextSummary = {};
   Map<String, dynamic> get userContextSummary => _userContextSummary;
 
+  String? _activeKnowledgeTopic;
+  String _activeKnowledgeTitle = '';
+  List<String> _activeKnowledgeSteps = <String>[];
+  int _activeKnowledgeStepCursor = 0;
+
   String get _uid => _auth.currentUser?.uid ?? 'anonymous';
 
-  CollectionReference<Map<String, dynamic>> get _sessionsRef =>
-      _firestore.collection('users').doc(_uid).collection('chat_sessions');
-
-  static const List<String> _tier1Keywords = [
-    'want to die',
-    'wanna die',
-    'kill myself',
-    'end my life',
-    'not worth living',
-    'better off dead',
-    'suicide',
-    'suicidal',
-    'hurt myself',
-    'self harm',
-    'cutting',
-    'burning myself',
-    'can\'t go on',
-    'harm others',
-  ];
-
-  static const List<String> _tier2Keywords = [
-    'nothing will ever get better',
-    'no hope',
-    'completely alone forever',
-    'no one cares',
-    'i cant breathe',
-    'i\'m falling apart',
-    'i am falling apart',
-  ];
-
-  static const List<String> _tier2EscalationPhrases = [
-    'need urgent help',
-    'not safe mentally',
-    'breaking down',
-    'spiraling',
-  ];
-
-  static const Map<String, List<String>> _snippetKeywords = {
-    'anxiety': ['anxious', 'anxiety', 'panic', 'panic attack'],
-    'stress': ['stress', 'stressed', 'overwhelmed'],
-    'loneliness': ['lonely', 'alone', 'isolated', 'disconnected'],
-    'sleep': ['sleep', 'insomnia', 'cant sleep', 'can\'t sleep'],
-    'grief': ['grief', 'loss', 'lost', 'passed away', 'mourning'],
-  };
-
-  Map<String, dynamic> _defaultContextSummary() {
-    return {
-      'avgMood': 3.0,
-      'moodTrend': 'stable',
-      'moodSuddenDrop': false,
-      'stressLevel': 'moderate',
-      'stressScore': 3.0,
-      'anxietyLevel': 'moderate',
-      'anxietyScore': 3.0,
-      'lonelinessLevel': 'moderate',
-      'lonelinessScore': 3.0,
-      'journalSentiment': 'neutral',
-      'journalThemes': <String>[],
-      'chatSummary': 'No previous chat history yet.',
-      'unresolvedConcerns': <String>[],
-      'keyPatterns': 'No clear historical patterns yet.',
-      'userName': 'there',
-    };
-  }
+  // -------- Session Management --------
 
   Future<void> startSession() async {
     _history.clear();
     _sessionMemory = '';
     _scopeDisclaimerShown = false;
     _sessionCrisisDetected = false;
-    _userTurnCount = 0;
+    _uiRecommendationAnchors.clear();
+    _uiCrisisAnchorIds.clear();
+    _uiShowHelplines = false;
+    _uiLastBookedCounsellor = null;
+    _clearKnowledgeThread();
     _sessionStartAt = DateTime.now();
     _currentSessionId = 'session_${DateTime.now().millisecondsSinceEpoch}';
 
     _showConsentReminder = await _checkConsentReminder();
     try {
-      _userContextSummary = await _buildAndPersistUserContextSummary();
+      _userContextSummary = await _contextService
+          .buildAndPersistUserContextSummary();
     } catch (e) {
       debugPrint('Chat context summary error: $e');
-      _userContextSummary = _defaultContextSummary();
+      _userContextSummary = {};
     }
 
     _initModel(_buildSystemPrompt(_userContextSummary));
@@ -239,6 +149,16 @@ class ChatService {
     }
   }
 
+  Future<bool> _checkConsentReminder() async {
+    if (_uid == 'anonymous') return false;
+    try {
+      final doc = await _firestore.collection('users').doc(_uid).get();
+      return !(doc.data()?['chatConsentSeen'] as bool? ?? false);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> markConsentSeen() async {
     if (_uid == 'anonymous') return;
     _showConsentReminder = false;
@@ -248,594 +168,77 @@ class ChatService {
     }, SetOptions(merge: true));
   }
 
-  Future<bool> _checkConsentReminder() async {
-    if (_uid == 'anonymous') return false;
+  // -------- Model Initialization --------
+
+  void _initModel(String systemPrompt) {
     try {
-      final doc = await _firestore.collection('users').doc(_uid).get();
-      return (doc.data()?['chatConsentSeen'] as bool?) != true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<Map<String, dynamic>> _buildAndPersistUserContextSummary() async {
-    if (_uid == 'anonymous') {
-      return _defaultContextSummary();
-    }
-
-    final userDoc = await _firestore.collection('users').doc(_uid).get();
-    final fullName =
-        (userDoc.data()?['fullName'] as String?) ??
-        (userDoc.data()?['name'] as String?) ??
-        (_auth.currentUser?.displayName ?? 'there');
-    final userName = fullName.trim().isEmpty
-        ? 'there'
-        : fullName.trim().split(' ').first;
-
-    final moodCtx = await _computeMoodContext();
-    final questionnaireCtx = await _computeQuestionnaireContext();
-    final journalCtx = await _computeJournalContext();
-    final chatCtx = await _computeChatContext();
-
-    final summary = {
-      'avgMood': moodCtx['avgMood'],
-      'moodTrend': moodCtx['moodTrend'],
-      'moodSuddenDrop': moodCtx['moodSuddenDrop'],
-      'stressLevel': questionnaireCtx['stressLevel'],
-      'stressScore': questionnaireCtx['stressScore'],
-      'anxietyLevel': questionnaireCtx['anxietyLevel'],
-      'anxietyScore': questionnaireCtx['anxietyScore'],
-      'lonelinessLevel': questionnaireCtx['lonelinessLevel'],
-      'lonelinessScore': questionnaireCtx['lonelinessScore'],
-      'journalSentiment': journalCtx['journalSentiment'],
-      'journalThemes': journalCtx['journalThemes'],
-      'chatSummary': chatCtx['chatSummary'],
-      'unresolvedConcerns': chatCtx['unresolvedConcerns'],
-      'keyPatterns': _buildKeyPatternSummary(
-        moodCtx: moodCtx,
-        questionnaireCtx: questionnaireCtx,
-        journalCtx: journalCtx,
-        chatCtx: chatCtx,
-      ),
-      'userName': userName,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-
-    await _firestore.collection('users').doc(_uid).set({
-      'userContextSummary': summary,
-    }, SetOptions(merge: true));
-
-    return summary;
-  }
-
-  Future<Map<String, dynamic>> _computeMoodContext() async {
-    final since = DateTime.now().subtract(const Duration(days: 21));
-    final snap = await _firestore
-        .collection('moods')
-        .doc(_uid)
-        .collection('dates')
-        .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
-        .get();
-
-    if (snap.docs.isEmpty) {
-      return {'avgMood': 3.0, 'moodTrend': 'stable', 'moodSuddenDrop': false};
-    }
-
-    final points =
-        snap.docs
-            .map(
-              (d) => {
-                'date':
-                    (d.data()['timestamp'] as Timestamp?)?.toDate() ??
-                    DateTime.now(),
-                'rating': ((d.data()['rating'] as num?)?.toDouble() ?? 3.0),
-              },
-            )
-            .toList()
-          ..sort(
-            (a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime),
-          );
-
-    final ratings = points.map((e) => e['rating'] as double).toList();
-    final avgMood = ratings.reduce((a, b) => a + b) / ratings.length;
-
-    final split = max(1, (ratings.length / 2).floor());
-    final firstAvg = ratings.take(split).reduce((a, b) => a + b) / split;
-    final secondPart = ratings.skip(split).toList();
-    final secondAvg = secondPart.isEmpty
-        ? firstAvg
-        : secondPart.reduce((a, b) => a + b) / secondPart.length;
-
-    String trend = 'stable';
-    if (secondAvg - firstAvg >= 0.35) trend = 'improving';
-    if (firstAvg - secondAvg >= 0.35) trend = 'declining';
-
-    bool suddenDrop = false;
-    for (int i = 1; i < points.length; i++) {
-      final prev = points[i - 1];
-      final curr = points[i];
-      final days = (curr['date'] as DateTime)
-          .difference(prev['date'] as DateTime)
-          .inDays
-          .abs();
-      if (days <= 2 &&
-          ((prev['rating'] as double) - (curr['rating'] as double) >= 2.0)) {
-        suddenDrop = true;
-        break;
-      }
-    }
-
-    return {
-      'avgMood': double.parse(avgMood.toStringAsFixed(2)),
-      'moodTrend': trend,
-      'moodSuddenDrop': suddenDrop,
-    };
-  }
-
-  Future<Map<String, dynamic>> _computeQuestionnaireContext() async {
-    String stressLevel = 'moderate';
-    double stressScore = 3.0;
-    String anxietyLevel = 'moderate';
-    double anxietyScore = 3.0;
-    String lonelinessLevel = 'moderate';
-    double lonelinessScore = 3.0;
-
-    final qSnap = await _firestore
-        .collection('questionnaire_responses')
-        .doc(_uid)
-        .collection('responses')
-        .orderBy(FieldPath.documentId, descending: true)
-        .limit(1)
-        .get();
-
-    if (qSnap.docs.isNotEmpty) {
-      final data = qSnap.docs.first.data();
-      final stress = Map<String, dynamic>.from(data['stress'] as Map? ?? {});
-      final anxiety = Map<String, dynamic>.from(data['anxiety'] as Map? ?? {});
-      final loneliness = Map<String, dynamic>.from(
-        data['loneliness'] as Map? ?? {},
+      _model = GenerativeModel(
+        model: _activeModelName,
+        apiKey: _apiKey,
+        systemInstruction: Content.system(systemPrompt),
+        generationConfig: GenerationConfig(
+          temperature: 0.7,
+          maxOutputTokens: 420,
+          topP: 0.9,
+        ),
       );
-
-      stressLevel = (stress['level'] as String? ?? 'Medium').toLowerCase();
-      stressScore = (stress['score'] as num?)?.toDouble() ?? 3.0;
-      anxietyLevel = (anxiety['level'] as String? ?? 'Medium').toLowerCase();
-      anxietyScore = (anxiety['score'] as num?)?.toDouble() ?? 3.0;
-      lonelinessLevel = (loneliness['level'] as String? ?? 'Medium')
-          .toLowerCase();
-      lonelinessScore = (loneliness['score'] as num?)?.toDouble() ?? 3.0;
-    } else {
-      final esDoc = await _firestore
-          .collection('emotional_states')
-          .doc(_uid)
-          .get();
-      if (esDoc.exists) {
-        final d = esDoc.data()!;
-        stressLevel = (d['stressLevel'] as String? ?? 'Medium').toLowerCase();
-        anxietyLevel = (d['anxietyLevel'] as String? ?? 'Medium').toLowerCase();
-        lonelinessLevel = (d['lonelinessLevel'] as String? ?? 'Medium')
-            .toLowerCase();
-      }
-    }
-
-    return {
-      'stressLevel': _normalizeLevel(stressLevel),
-      'stressScore': double.parse(stressScore.toStringAsFixed(2)),
-      'anxietyLevel': _normalizeLevel(anxietyLevel),
-      'anxietyScore': double.parse(anxietyScore.toStringAsFixed(2)),
-      'lonelinessLevel': _normalizeLevel(lonelinessLevel),
-      'lonelinessScore': double.parse(lonelinessScore.toStringAsFixed(2)),
-    };
-  }
-
-  Future<Map<String, dynamic>> _computeJournalContext() async {
-    final snap = await _firestore
-        .collection('users')
-        .doc(_uid)
-        .collection('journal_entries')
-        .orderBy('createdAt', descending: true)
-        .limit(5)
-        .get();
-
-    if (snap.docs.isEmpty) {
-      return {'journalSentiment': 'neutral', 'journalThemes': <String>[]};
-    }
-
-    final sentimentFreq = <String, int>{};
-    final themeFreq = <String, int>{};
-
-    for (final doc in snap.docs) {
-      final data = doc.data();
-      final emotionProfile = Map<String, dynamic>.from(
-        data['emotionProfile'] as Map? ?? {},
-      );
-      final sentiment =
-          (emotionProfile['sentimentLabel'] as String? ?? 'neutral')
-              .toLowerCase();
-      sentimentFreq[sentiment] = (sentimentFreq[sentiment] ?? 0) + 1;
-
-      final tags = List<String>.from(data['tags'] as List? ?? const []);
-      final detectedKeywords = List<String>.from(
-        emotionProfile['detectedKeywords'] as List? ?? const [],
-      );
-      for (final t in [...tags, ...detectedKeywords]) {
-        final key = t.trim().toLowerCase();
-        if (key.isEmpty) continue;
-        themeFreq[key] = (themeFreq[key] ?? 0) + 1;
-      }
-    }
-
-    final journalSentiment = sentimentFreq.entries
-        .reduce((a, b) => a.value >= b.value ? a : b)
-        .key;
-
-    final journalThemes = themeFreq.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    return {
-      'journalSentiment': journalSentiment,
-      'journalThemes': journalThemes.take(5).map((e) => e.key).toList(),
-    };
-  }
-
-  Future<Map<String, dynamic>> _computeChatContext() async {
-    final snap = await _sessionsRef
-        .orderBy('updatedAt', descending: true)
-        .limit(3)
-        .get();
-    if (snap.docs.isEmpty) {
-      return {
-        'chatSummary': 'No previous sessions to summarize.',
-        'unresolvedConcerns': <String>[],
-      };
-    }
-
-    final topics = <String>{};
-    final unresolved = <String>{};
-    final emotionFreq = <String, int>{};
-
-    for (final doc in snap.docs) {
-      final data = doc.data();
-      final sessionTopics = List<String>.from(
-        data['topicsDiscussed'] as List? ?? const [],
-      );
-      topics.addAll(sessionTopics);
-
-      final un = List<String>.from(
-        data['unresolvedConcerns'] as List? ?? const [],
-      );
-      unresolved.addAll(un);
-
-      final emotion = (data['dominantEmotion'] as String? ?? 'neutral')
-          .toLowerCase();
-      emotionFreq[emotion] = (emotionFreq[emotion] ?? 0) + 1;
-    }
-
-    final topEmotion = emotionFreq.isEmpty
-        ? 'neutral'
-        : emotionFreq.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-
-    final topicsText = topics.isEmpty
-        ? 'general wellbeing'
-        : topics.take(4).join(', ');
-    final chatSummary =
-        'Recent conversations mostly covered $topicsText. Emotional pattern has leaned $topEmotion. '
-        'The user responds well to warm, practical support.';
-
-    return {
-      'chatSummary': chatSummary,
-      'unresolvedConcerns': unresolved.take(6).toList(),
-    };
-  }
-
-  String _buildKeyPatternSummary({
-    required Map<String, dynamic> moodCtx,
-    required Map<String, dynamic> questionnaireCtx,
-    required Map<String, dynamic> journalCtx,
-    required Map<String, dynamic> chatCtx,
-  }) {
-    final trend = moodCtx['moodTrend'];
-    final stress = questionnaireCtx['stressLevel'];
-    final loneliness = questionnaireCtx['lonelinessLevel'];
-    final sentiment = journalCtx['journalSentiment'];
-    return 'Mood trend is $trend with journal sentiment leaning $sentiment. '
-        'Stress is $stress and loneliness is $loneliness. '
-        'Use empathetic, actionable guidance and revisit unresolved concerns gently.';
-  }
-
-  String _normalizeLevel(String level) {
-    final l = level.toLowerCase();
-    if (l.contains('high')) return 'high';
-    if (l.contains('low')) return 'low';
-    return 'moderate';
-  }
-
-  String _toneInstruction() {
-    switch (_toneMode) {
-      case ToneMode.friendly:
-        return 'Tone mode is Friendly. Be warm, casual, and conversational.';
-      case ToneMode.counselor:
-        return 'Tone mode is Counselor. Be reflective, structured, and calm.';
-      case ToneMode.motivational:
-        return 'Tone mode is Motivational. Be encouraging, energetic, and solution focused.';
+      _session = _model!.startChat();
+      debugPrint('Model initialized: $_activeModelName');
+    } catch (e) {
+      debugPrint('Model init error: $e');
+      _model = null;
+      _session = null;
     }
   }
 
-  String _buildSystemPrompt(Map<String, dynamic> ctx) {
-    final name = (ctx['userName'] as String?) ?? 'there';
-    final unresolved = List<String>.from(
-      ctx['unresolvedConcerns'] as List? ?? const [],
-    );
-    final unresolvedText = unresolved.isEmpty ? 'none' : unresolved.join(', ');
+  String _buildSystemPrompt(Map<String, dynamic> context) {
+    final userName = (context['userName'] as String?) ?? 'Sanuji';
+    final toneInstruction = ChatEmotionalizationService.instance
+        .toneInstruction(_toneMode.name);
 
     return '''
-You are MindCare AI, an empathetic emotional support companion for $name.
+You are MindCare AI, an empathetic emotional support companion for $userName.
 You are not a therapist, doctor, or crisis service.
-${_toneInstruction()}
+$toneInstruction
 
-Always personalize replies using this context summary:
-$ctx
-
-Rules:
-- Keep responses natural and human, never robotic.
-- Do not expose raw scores or numeric analytics to the user.
-- Never reinforce negative self-talk.
-- Never provide diagnosis, medication, or clinical treatment advice.
-- If user asks if you are AI, answer honestly.
-- Use open-ended questions.
-- If trend indicates sudden mood drop, include a soft follow-up question.
-- If unresolved concerns exist ($unresolvedText), revisit gently when relevant.
-- Keep psychoeducation snippets brief (max 3 sentences) and plain language.
+Always personalize replies to match the user's emotional state and context.
+- Start messages with their name when appropriate
+- Use natural, conversational language
+- Never provide diagnosis, medication advice, or harmful guidance
+- Never encourage emotional dependency
+- Do not expose scores or analytics to the user
+- If asked whether you are human, be honest: you are an AI companion
+- Ask open-ended questions and revisit unresolved concerns gently
+- Keep psychoeducation brief and plain language
+- Match the selected tone through conversational style
+- Make responses feel like talking to a caring friend, not an automated system
 ''';
   }
 
-  void _initModel(String systemPrompt) {
-    debugPrint("GEMINI_API_KEY: ${dotenv.env['GEMINI_API_KEY']}");
-    if (_apiKey == 'MISSING_KEY' || _apiKey.trim().isEmpty) {
-      throw Exception(
-        'GEMINI_API_KEY is missing. Check .env loading in main.dart.',
-      );
-    }
-    _model = GenerativeModel(
-      model: _activeModelName,
-      apiKey: _apiKey,
-      systemInstruction: Content.system(systemPrompt),
-      generationConfig: GenerationConfig(
-        temperature: 0.7,
-        maxOutputTokens: 260,
-        topP: 0.9,
-      ),
-    );
-    _session = _model!.startChat(history: []);
-  }
-
-  _CrisisAssessment _assessCrisis(String text) {
-    final lower = text.toLowerCase();
-    final tier1 = _tier1Keywords.any(lower.contains);
-    if (tier1) return const _CrisisAssessment(tier1: true, tier2: false);
-    final tier2 =
-        _tier2Keywords.any(lower.contains) ||
-        _tier2EscalationPhrases.any(lower.contains);
-    return _CrisisAssessment(tier1: false, tier2: tier2);
-  }
-
-  @visibleForTesting
-  ({bool tier1, bool tier2}) assessCrisisForTest(String text) {
-    final result = _assessCrisis(text);
-    return (tier1: result.tier1, tier2: result.tier2);
-  }
-
-  @visibleForTesting
-  static ({bool tier1, bool tier2}) assessCrisisStaticForTest(String text) {
-    final lower = text.toLowerCase();
-    final tier1 = _tier1Keywords.any(lower.contains);
-    if (tier1) return (tier1: true, tier2: false);
-    final tier2 =
-        _tier2Keywords.any(lower.contains) ||
-        _tier2EscalationPhrases.any(lower.contains);
-    return (tier1: false, tier2: tier2);
-  }
-
-  @visibleForTesting
-  String normalizeLevelForTest(String level) => _normalizeLevel(level);
-
-  @visibleForTesting
-  static String normalizeLevelStaticForTest(String level) {
-    final l = level.toLowerCase();
-    if (l.contains('high')) return 'high';
-    if (l.contains('low')) return 'low';
-    return 'moderate';
-  }
-
-  @visibleForTesting
-  String psychoeducationSnippetForTest(String userText) =>
-      _buildPsychoeducationSnippet(userText);
-
-  @visibleForTesting
-  static String psychoeducationSnippetStaticForTest(String userText) {
-    final lower = userText.toLowerCase();
-    if (_snippetKeywords['anxiety']!.any(lower.contains)) {
-      return 'Something that might help make sense of this: anxiety often activates the fight or flight system, which can make your body feel on high alert even when you are safe.';
-    }
-    if (_snippetKeywords['stress']!.any(lower.contains)) {
-      return 'Did you know ongoing stress can keep your body in a stress cycle where cortisol stays elevated, making it harder to rest and reset emotionally?';
-    }
-    if (_snippetKeywords['loneliness']!.any(lower.contains)) {
-      return 'Something that might help make sense of this: loneliness is a very human signal for connection, not a personal failure.';
-    }
-    if (_snippetKeywords['sleep']!.any(lower.contains)) {
-      return 'Did you know sleep and mental health strongly affect each other, so poor sleep can intensify anxiety and low mood the next day?';
-    }
-    if (_snippetKeywords['grief']!.any(lower.contains)) {
-      return 'Something that might help make sense of this: grief can move in waves and different stages, and that shifting pattern is normal.';
-    }
-    return '';
-  }
-
-  @visibleForTesting
-  List<String> suggestionChipsForTest({
-    required EmotionProfile emotion,
-    required bool tier1,
-    required bool tier2,
-  }) {
-    return _generateSuggestionChips(
-      emotion: emotion,
-      crisis: _CrisisAssessment(tier1: tier1, tier2: tier2),
-    );
-  }
-
-  @visibleForTesting
-  static List<String> suggestionChipsStaticForTest({
-    required EmotionProfile emotion,
-    required bool tier1,
-    required bool tier2,
-  }) {
-    if (tier1) {
-      return const [
-        'Call crisis hotline',
-        'Talk to counselor now',
-        'Emergency support',
-        'I am safe right now',
-      ];
-    }
-    final chips = <String>{'Tell me more', 'Show resources'};
-    if (tier2 ||
-        emotion.dominantEmotion == 'anxiety' ||
-        emotion.sentimentLabel == 'negative') {
-      chips.addAll(['Give me a coping tip', 'Guide breathing']);
-    }
-    if (chips.length < 4) {
-      chips.addAll(['I need advice', 'How to calm down']);
-    }
-    return chips.take(4).toList();
-  }
-
-  Future<void> _logCrisisAlert({
-    required String message,
-    required String severity,
-  }) async {
-    if (_uid == 'anonymous') return;
-    await _firestore.collection('CrisisAlerts').add({
-      'userId': _uid,
-      'message': message,
-      'timestamp': FieldValue.serverTimestamp(),
-      'severity': severity,
-      'sessionId': _currentSessionId,
-      'resolved': false,
-    });
-  }
-
-  String _buildPsychoeducationSnippet(String userText) {
-    final lower = userText.toLowerCase();
-    for (final entry in _snippetKeywords.entries) {
-      if (_usedSnippets.contains(entry.key)) continue;
-      if (entry.value.any(lower.contains)) {
-        _usedSnippets.add(entry.key);
-        switch (entry.key) {
-          case 'anxiety':
-            return 'Something that might help make sense of this: anxiety often activates the fight or flight system, which can make your body feel on high alert even when you are safe.';
-          case 'stress':
-            return 'Did you know ongoing stress can keep your body in a stress cycle where cortisol stays elevated, making it harder to rest and reset emotionally?';
-          case 'loneliness':
-            return 'Something that might help make sense of this: loneliness is a very human signal for connection, not a personal failure.';
-          case 'sleep':
-            return 'Did you know sleep and mental health strongly affect each other, so poor sleep can intensify anxiety and low mood the next day?';
-          case 'grief':
-            return 'Something that might help make sense of this: grief can move in waves and different stages, and that shifting pattern is normal.';
-        }
-      }
-    }
-    return '';
-  }
-
-  final Set<String> _usedSnippets = <String>{};
-
-  String _runningContextWindow() {
-    final turns = _history.length <= 10
-        ? _history
-        : _history.sublist(_history.length - 10);
-    return turns.map((m) => '${m.role}: ${m.text}').join('\n');
-  }
-
-  void _updateSessionMemory() {
-    if (_history.length <= 10) return;
-    final older = _history.sublist(0, _history.length - 10);
-    final compact = older.map((m) => '${m.role}: ${m.text}').join(' | ');
-    _sessionMemory = compact.length > 800 ? compact.substring(0, 800) : compact;
-  }
-
-  bool _shouldAskMoodCheckIn() {
-    return _userTurnCount > 0 && _userTurnCount % 5 == 0;
-  }
-
-  List<String> _generateSuggestionChips({
-    required EmotionProfile emotion,
-    required _CrisisAssessment crisis,
-  }) {
-    if (crisis.tier1) {
-      return const [
-        'Call crisis hotline',
-        'Talk to counselor now',
-        'Emergency support',
-        'I am safe right now',
-      ];
-    }
-
-    final chips = <String>{'Tell me more', 'Show resources'};
-
-    if (emotion.dominantEmotion == 'anxiety' ||
-        emotion.sentimentLabel == 'negative') {
-      chips.addAll(['Give me a coping tip', 'Guide breathing']);
-    }
-    if ((userContextSummary['lonelinessLevel'] as String? ?? 'moderate') ==
-        'high') {
-      chips.add('I feel lonely');
-    }
-    if ((userContextSummary['stressLevel'] as String? ?? 'moderate') ==
-        'high') {
-      chips.add('Talk to a counselor');
-    }
-    if (chips.length < 4) {
-      chips.addAll(['I need advice', 'How to calm down']);
-    }
-    return chips.take(4).toList();
-  }
+  // -------- Main Message Handler --------
 
   Future<ChatResult> sendMessage(String userText) async {
     if (_session == null) {
       try {
         await startSession();
       } catch (e) {
-        debugPrint('Chat session init error: $e');
+        debugPrint('Session init error: $e');
         _sessionStartAt ??= DateTime.now();
         _currentSessionId ??=
             'session_${DateTime.now().millisecondsSinceEpoch}';
-        _userContextSummary = _defaultContextSummary();
-        try {
-          _activeModelName = _fallbackModelName;
-          _initModel(_buildSystemPrompt(_userContextSummary));
-        } catch (modelError) {
-          debugPrint('Chat model init error: $modelError');
-          final fallbackEmotion = EmotionAnalysisService.analyze(userText);
-          return ChatResult(
-            reply:
-                'I am having a temporary setup issue right now. Please try again in a moment.',
-            userEmotion: fallbackEmotion,
-            stressLevel: 3,
-            suggestions: const ['Try again', 'Tell me more'],
-            showScopeDisclaimer: !_scopeDisclaimerShown,
-            showConsentReminder: _showConsentReminder,
-          );
-        }
+        _initModel(_buildSystemPrompt({}));
       }
     }
 
-    NotificationService().capturePersonalEventFromText(userText);
+    final useLocalFallback = _session == null || _apiKey == 'MISSING_KEY';
 
+    // Analyze user emotion
     final emotion = EmotionAnalysisService.analyze(userText);
     final stressLevel = ((1.0 - emotion.sentimentScore) / 2.0 * 4 + 1)
         .round()
         .clamp(1, 5);
 
+    // Add to history
     final userMessageId = 'u_${DateTime.now().millisecondsSinceEpoch}';
     _history.add(
       ChatMessage(
@@ -847,15 +250,33 @@ Rules:
         classifiedStressLevel: stressLevel,
       ),
     );
-    _userTurnCount++;
 
-    final crisis = _assessCrisis(userText);
+    await NotificationService().capturePersonalEventFromText(userText);
+
+    // Extract personalization facts (preferences, goals, concerns)
+    await _extractAndSavePersonalizationFacts(userText);
+
+    final isKnowledgeQuery = _knowledgeService.isKnowledgeQuery(userText);
+    final isKnowledgeContinuation = _isKnowledgeContinuationRequest(userText);
+    final isEmotionalPivot = _isEmotionalPivotMessage(userText);
+
+    // Step 1: Assess crisis first so safety always wins over all other routes.
+    final crisis = _crisisService.assessCrisis(userText);
     if (crisis.tier1) {
+      _clearKnowledgeThread();
       _sessionCrisisDetected = true;
-      await _logCrisisAlert(message: userText, severity: 'tier1');
+      final bookedCounsellorIds = await _fetchUserBookedCounsellors();
+      await _crisisService.logCrisisAlert(
+        message: userText,
+        severity: 'tier1',
+        sessionId: _currentSessionId,
+        bookedCounsellorIds: bookedCounsellorIds,
+        lastBookedCounsellorId: _uiLastBookedCounsellor?['id']?.toString(),
+      );
+
       const crisisReply =
           'I hear you, and I want you to know you are not alone. Please reach out for immediate support right now. '
-          'I can help you connect with a crisis hotline or a counselor now.';
+          'I can help you connect with a crisis hotline or a counselor.';
 
       final responseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
       _history.add(
@@ -864,17 +285,23 @@ Rules:
           text: crisisReply,
           timestamp: DateTime.now(),
           messageId: responseId,
+          isCrisisResponse: true,
         ),
       );
-      await saveCurrentSession();
+      await _saveSession();
 
       return ChatResult(
         reply: crisisReply,
         userEmotion: emotion,
         stressLevel: stressLevel,
         isTier1Crisis: true,
-        suggestions: _generateSuggestionChips(emotion: emotion, crisis: crisis),
-        recommendedCounselors: await getRecommendedCounselors(),
+        suggestions: _buildAdaptiveSuggestions(
+          userText: userText,
+          crisis: crisis,
+          isKnowledgeQuery: false,
+          isDirectRecommendationRequest: false,
+          isVideoOnlyRequest: false,
+        ),
         showScopeDisclaimer: !_scopeDisclaimerShown,
         showConsentReminder: _showConsentReminder,
         responseId: responseId,
@@ -882,81 +309,159 @@ Rules:
     }
 
     if (crisis.tier2) {
+      _clearKnowledgeThread();
       _sessionCrisisDetected = true;
-      await _logCrisisAlert(message: userText, severity: 'tier2');
-    }
-
-    final shouldRecommendCounselor =
-        crisis.tier2 ||
-        ((userContextSummary['stressLevel'] as String? ?? 'moderate') ==
-            'high') ||
-        ((userContextSummary['anxietyLevel'] as String? ?? 'moderate') ==
-            'high');
-
-    final shouldRecommendResources =
-        shouldRecommendCounselor ||
-        ((userContextSummary['journalThemes'] as List?)?.isNotEmpty ?? false);
-
-    final recommendedCounselors = shouldRecommendCounselor
-        ? await getRecommendedCounselors()
-        : const <Map<String, dynamic>>[];
-    final recommendedResources = shouldRecommendResources
-        ? await getRecommendedResources()
-        : const <Map<String, dynamic>>[];
-
-    final snippet = _buildPsychoeducationSnippet(userText);
-    final continuity =
-        (userContextSummary['unresolvedConcerns'] as List?)?.cast<String>() ??
-        const [];
-    final continuityText = continuity.isEmpty
-        ? ''
-        : 'Relevant unresolved concerns from prior sessions: ${continuity.join(', ')}.';
-
-    final enriched = StringBuffer()
-      ..writeln(userText)
-      ..writeln()
-      ..writeln(
-        'Session memory summary: ${_sessionMemory.isEmpty ? 'none yet' : _sessionMemory}',
-      )
-      ..writeln('Context window (last turns):')
-      ..writeln(_runningContextWindow())
-      ..writeln(continuityText)
-      ..writeln('Tone mode: ${_toneMode.name}.')
-      ..writeln(
-        'User context summary key patterns: ${userContextSummary['keyPatterns']}.',
-      )
-      ..writeln(
-        'Do not output scores. Use natural language patterns only. Keep response empathetic and practical.',
-      );
-
-    if (snippet.isNotEmpty) {
-      enriched.writeln(
-        'Include this short psychoeducation naturally if relevant: $snippet',
+      final bookedCounsellorIds = await _fetchUserBookedCounsellors();
+      await _crisisService.logCrisisAlert(
+        message: userText,
+        severity: 'tier2',
+        sessionId: _currentSessionId,
+        bookedCounsellorIds: bookedCounsellorIds,
+        lastBookedCounsellorId: _uiLastBookedCounsellor?['id']?.toString(),
       );
     }
 
-    if (crisis.tier2) {
-      enriched.writeln(
-        'User may be in high distress. Respond with heightened empathy and ask if they want counselor support.',
+    // Step 2: RAG and emotional loop routing.
+    if (isEmotionalPivot) {
+      _clearKnowledgeThread();
+    }
+
+    if (isKnowledgeQuery) {
+      final topic = _knowledgeService.inferTopic(userText);
+      if (topic != null) {
+        final doc = await _knowledgeService.fetchKnowledgeDocumentByTopic(
+          topic,
+        );
+        if (doc != null) {
+          final knowledgeResponse = _startKnowledgeThreadFromDoc(doc);
+          return _buildKnowledgeResult(
+            userText: userText,
+            knowledgeResponse: _buildEmotionalizedKnowledgeReply(
+              userText,
+              knowledgeResponse,
+            ),
+            emotion: emotion,
+            stressLevel: stressLevel,
+          );
+        }
+      }
+
+      final knowledgeResponse = await _knowledgeService.fetchKnowledgeResponse(
+        userText,
+      );
+      if (knowledgeResponse != null) {
+        return _buildKnowledgeResult(
+          userText: userText,
+          knowledgeResponse: _buildEmotionalizedKnowledgeReply(
+            userText,
+            knowledgeResponse,
+          ),
+          emotion: emotion,
+          stressLevel: stressLevel,
+        );
+      }
+      if (useLocalFallback) {
+        return _buildKnowledgeResult(
+          userText: userText,
+          knowledgeResponse: _buildEmotionalizedKnowledgeReply(
+            userText,
+            _buildLocalKnowledgeResponse(userText),
+          ),
+          emotion: emotion,
+          stressLevel: stressLevel,
+        );
+      }
+    }
+
+    if (isKnowledgeContinuation &&
+        _hasActiveKnowledgeThread &&
+        !isEmotionalPivot) {
+      final continuation = _continueKnowledgeThread();
+      return _buildKnowledgeResult(
+        userText: userText,
+        knowledgeResponse: _buildEmotionalizedKnowledgeReply(
+          userText,
+          continuation,
+        ),
+        emotion: emotion,
+        stressLevel: stressLevel,
       );
     }
 
+    // Step 3: Get recommendations
+    final isDirectRecommendationRequest = _isDirectRecommendationRequest(
+      userText,
+    );
+    final isVideoOnlyRequest = _isVideoOnlyRecommendationRequest(userText);
+    final isCounselorOnlyRequest = _isCounselorOnlyRequest(userText);
+    final shouldRecommend =
+        !crisis.tier1 &&
+        !crisis.tier2 &&
+        (isDirectRecommendationRequest ||
+            (_userContextSummary['stressLevel'] == 'high') ||
+            (_userContextSummary['anxietyLevel'] == 'high'));
+
+    final crisisCounsellorOnly = crisis.tier2;
+    // Fetch counselors: always for crisis, for direct requests unless video-only
+    final counselors =
+        (crisisCounsellorOnly || (shouldRecommend && !isVideoOnlyRequest))
+        ? await _recommendationService.getRecommendedCounselors(
+            _userContextSummary,
+          )
+        : const [];
+    // Fetch resources: skip when counselor-only is requested
+    final resources =
+        (!crisis.tier1 && !crisis.tier2) &&
+            (shouldRecommend || isVideoOnlyRequest) &&
+            !isCounselorOnlyRequest
+        ? await _recommendationService.getRecommendedResources(
+            _userContextSummary,
+          )
+        : const [];
+    final lastBookedCounsellor = (shouldRecommend || crisis.tier2)
+        ? await _fetchLastBookedCounsellor()
+        : null;
+    final effectiveBookedCounsellor =
+        lastBookedCounsellor ??
+        (counselors.isNotEmpty ? counselors.first : null);
+
+    if (useLocalFallback) {
+      return _buildLocalRouteAwareResult(
+        userText: userText,
+        emotion: emotion,
+        stressLevel: stressLevel,
+        crisis: crisis,
+        isKnowledgeQuery: isKnowledgeQuery,
+        isVideoOnlyRequest: isVideoOnlyRequest,
+        counselors: List<Map<String, dynamic>>.from(counselors),
+        resources: List<Map<String, dynamic>>.from(resources),
+        lastBookedCounsellor: effectiveBookedCounsellor,
+      );
+    }
+
+    // Step 4: Send enriched prompt to AI
     try {
-      final response = await _session!.sendMessage(
-        Content.text(enriched.toString()),
-      );
+      final enrichedText = _buildEnrichedPrompt(userText, crisis);
+      final response = await _session!.sendMessage(Content.text(enrichedText));
+
       var reply =
           response.text ??
           'I am here with you. Could you share a little more about what feels hardest right now?';
 
-      if ((userContextSummary['moodSuddenDrop'] as bool? ?? false) &&
-          !reply.contains('?')) {
-        reply = '$reply How has this been affecting you today?';
-      }
-
-      if (_shouldAskMoodCheckIn()) {
-        reply =
-            '$reply Before we continue, how are you feeling right now on a scale of 1 to 10?';
+      reply = ChatEmotionalizationService.instance.finalizeReplyForTone(
+        reply: reply,
+        userName: (_userContextSummary['userName'] as String?) ?? 'Sanuji',
+        toneMode: _toneMode.name,
+      );
+      reply = _applyEthicalSafetyFilter(reply);
+      if (_looksLikeGenericSupportReply(reply) || isEmotionalPivot) {
+        reply = _buildRouteSpecificReply(
+          userText: userText,
+          crisis: crisis,
+          isKnowledgeQuery: isKnowledgeQuery,
+          isDirectRecommendationRequest: isDirectRecommendationRequest,
+          isVideoOnlyRequest: isVideoOnlyRequest,
+        );
       }
 
       final responseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
@@ -966,11 +471,12 @@ Rules:
           text: reply,
           timestamp: DateTime.now(),
           messageId: responseId,
+          isCrisisResponse: crisis.tier2,
         ),
       );
 
       _updateSessionMemory();
-      await saveCurrentSession();
+      await _saveSession();
 
       final showDisclaimer = !_scopeDisclaimerShown;
       _scopeDisclaimerShown = true;
@@ -980,111 +486,884 @@ Rules:
         userEmotion: emotion,
         stressLevel: stressLevel,
         isTier2Crisis: crisis.tier2,
-        suggestions: _generateSuggestionChips(emotion: emotion, crisis: crisis),
-        recommendedCounselors: recommendedCounselors,
-        recommendedResources: recommendedResources,
+        suggestions: _buildAdaptiveSuggestions(
+          userText: userText,
+          crisis: crisis,
+          isKnowledgeQuery: isKnowledgeQuery,
+          isDirectRecommendationRequest: isDirectRecommendationRequest,
+          isVideoOnlyRequest: isVideoOnlyRequest,
+        ),
+        recommendedCounselors: List<Map<String, dynamic>>.from(counselors),
+        recommendedResources: List<Map<String, dynamic>>.from(resources),
+        lastBookedCounsellor: effectiveBookedCounsellor,
         showScopeDisclaimer: showDisclaimer,
         showConsentReminder: _showConsentReminder,
         responseId: responseId,
       );
     } catch (e) {
-      debugPrint('Gemini error: $e');
-
-      // Retry once with a stable fallback model when preview access fails.
-      if (_activeModelName != _fallbackModelName) {
-        try {
-          _activeModelName = _fallbackModelName;
-          _initModel(_buildSystemPrompt(_userContextSummary));
-          final retryResponse = await _session!.sendMessage(
-            Content.text(enriched.toString()),
-          );
-          final retryReply =
-              retryResponse.text ??
-              'I am here with you. Could you share a little more about what feels hardest right now?';
-          final retryResponseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
-          _history.add(
-            ChatMessage(
-              role: 'model',
-              text: retryReply,
-              timestamp: DateTime.now(),
-              messageId: retryResponseId,
-            ),
-          );
-          _updateSessionMemory();
-          await saveCurrentSession();
-          return ChatResult(
-            reply: retryReply,
-            userEmotion: emotion,
-            stressLevel: stressLevel,
-            isTier2Crisis: crisis.tier2,
-            suggestions: _generateSuggestionChips(
-              emotion: emotion,
-              crisis: crisis,
-            ),
-            recommendedCounselors: recommendedCounselors,
-            recommendedResources: recommendedResources,
-            showScopeDisclaimer: !_scopeDisclaimerShown,
-            showConsentReminder: _showConsentReminder,
-            responseId: retryResponseId,
-          );
-        } catch (retryError) {
-          debugPrint('Gemini retry error: $retryError');
-        }
-      }
-
-      const fallback =
-          'I am having a connection issue, but I am still here with you. Would you like to tell me what feels most important right now?';
-      final responseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
-      _history.add(
-        ChatMessage(
-          role: 'model',
-          text: fallback,
-          timestamp: DateTime.now(),
-          messageId: responseId,
-        ),
-      );
-      _updateSessionMemory();
-      await saveCurrentSession();
-      return ChatResult(
-        reply: fallback,
-        userEmotion: emotion,
+      debugPrint('AI response error: $e');
+      return _buildLocalRouteAwareResult(
+        userText: userText,
+        emotion: emotion,
         stressLevel: stressLevel,
-        suggestions: _generateSuggestionChips(emotion: emotion, crisis: crisis),
-        recommendedCounselors: recommendedCounselors,
-        recommendedResources: recommendedResources,
-        showScopeDisclaimer: !_scopeDisclaimerShown,
-        showConsentReminder: _showConsentReminder,
-        responseId: responseId,
+        crisis: crisis,
+        isKnowledgeQuery: isKnowledgeQuery,
+        isVideoOnlyRequest: isVideoOnlyRequest,
+        counselors: List<Map<String, dynamic>>.from(counselors),
+        resources: List<Map<String, dynamic>>.from(resources),
+        lastBookedCounsellor: effectiveBookedCounsellor,
       );
     }
   }
 
+  List<String> _buildAdaptiveSuggestions({
+    required String userText,
+    required ({bool tier1, bool tier2}) crisis,
+    required bool isKnowledgeQuery,
+    required bool isDirectRecommendationRequest,
+    required bool isVideoOnlyRequest,
+  }) {
+    if (crisis.tier1) {
+      return const [
+        'Call crisis hotline',
+        'Contact your counsellor',
+        'Reach a trusted person',
+        'Find nearest hospital',
+      ];
+    }
+
+    if (crisis.tier2) {
+      return const [
+        'Contact your counsellor',
+        'Call crisis hotline',
+        'Grounding exercise',
+        'Breathing technique',
+      ];
+    }
+
+    if (isVideoOnlyRequest) {
+      return const [
+        'Play another video',
+        'Show calming videos',
+        'Grounding exercise',
+        'Breathing technique',
+      ];
+    }
+
+    if (_isCounselorOnlyRequest(userText)) {
+      return const [
+        'Book a session',
+        'Show another counsellor',
+        'Show a helpful video',
+        'Grounding exercise',
+      ];
+    }
+
+    if (isDirectRecommendationRequest) {
+      return const [
+        'Show a counsellor',
+        'Show a helpful video',
+        'Book a session',
+        'Grounding exercise',
+      ];
+    }
+
+    if (isKnowledgeQuery) {
+      return const [
+        'Continue',
+        'Show next step',
+        'Breathing technique',
+        'Talk to a counsellor',
+      ];
+    }
+
+    return _personalizationService.generateSuggestionChips(
+      _userContextSummary,
+      _history,
+    );
+  }
+
+  String _buildEnrichedPrompt(
+    String userText,
+    ({bool tier1, bool tier2}) crisis,
+  ) {
+    final buffer = StringBuffer()
+      ..writeln(userText)
+      ..writeln()
+      ..writeln('Session memory: $_sessionMemory')
+      ..writeln('Context: ${_runningContextWindow()}');
+
+    if (crisis.tier2) {
+      buffer.writeln('User in distress - respond with heightened empathy.');
+    }
+
+    return buffer.toString();
+  }
+
+  String _runningContextWindow() {
+    final recent = _history.length > 4
+        ? _history.skip(_history.length - 4)
+        : _history;
+    return recent
+        .map(
+          (m) =>
+              '${m.role}: ${m.text.length > 80 ? m.text.substring(0, 80) : m.text}',
+        )
+        .join(' | ');
+  }
+
+  void _updateSessionMemory() {
+    if (_history.length % 3 == 0) {
+      final recentKey = _history
+          .where((m) => m.isUser)
+          .take(3)
+          .map((m) => m.text)
+          .join('. ');
+      _sessionMemory = recentKey.length > 200
+          ? '${recentKey.substring(0, 200)}...'
+          : recentKey;
+    }
+  }
+
+  String _applyEthicalSafetyFilter(String text) {
+    final lower = text.toLowerCase();
+
+    if ((lower.contains('you have ') && lower.contains('disorder')) ||
+        lower.contains('diagnosis')) {
+      return 'I cannot provide medical diagnosis, but I can help you explore your feelings safely.';
+    }
+
+    if (lower.contains('harm') || lower.contains('hurt yourself')) {
+      return 'I cannot provide that guidance, but I\'m here to support you with safer alternatives.';
+    }
+
+    if (lower.contains('manipulat') || lower.contains('control')) {
+      return 'I want to help you build autonomy and healthy relationships.';
+    }
+
+    return text;
+  }
+
+  bool get _hasActiveKnowledgeThread =>
+      (_activeKnowledgeTopic ?? '').isNotEmpty &&
+      _activeKnowledgeSteps.isNotEmpty;
+
+  void _clearKnowledgeThread() {
+    _activeKnowledgeTopic = null;
+    _activeKnowledgeTitle = '';
+    _activeKnowledgeSteps = <String>[];
+    _activeKnowledgeStepCursor = 0;
+  }
+
+  bool _isKnowledgeContinuationRequest(String userText) {
+    final lower = userText.toLowerCase().trim();
+    return lower == 'continue' ||
+        lower == 'okay continue.' ||
+        lower == 'okay continue' ||
+        lower == 'what next?' ||
+        lower == 'what next' ||
+        lower == 'whats next' ||
+        lower == 'what\'s next?' ||
+        lower == 'what\'s next' ||
+        lower == 'next' ||
+        lower.contains('go on') ||
+        lower.contains('continue') ||
+        lower.contains('next step');
+  }
+
+  bool _isEmotionalPivotMessage(String userText) {
+    final lower = userText.toLowerCase();
+    return lower.contains('feel really low') ||
+        lower.contains('just need someone to listen') ||
+        lower.contains('exhausted') ||
+        lower.contains('discouraged') ||
+        lower.contains('pointless') ||
+        lower.contains('alone') ||
+        lower.contains('low today') ||
+        lower.contains('i feel low');
+  }
+
+  String _startKnowledgeThreadFromDoc(Map<String, dynamic> doc) {
+    _activeKnowledgeTopic = (doc['topic'] ?? doc['category'] ?? '')
+        .toString()
+        .trim();
+    _activeKnowledgeTitle = (doc['title'] ?? doc['topic'] ?? 'Guidance')
+        .toString()
+        .trim();
+    final stepsRaw = doc['steps'] ?? doc['content'] ?? const [];
+    _activeKnowledgeSteps = (stepsRaw is List)
+        ? stepsRaw
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+        : <String>[stepsRaw.toString()];
+    _activeKnowledgeStepCursor = 0;
+
+    final description =
+        (doc['description'] ?? doc['intro'] ?? 'Here is a practical approach:')
+            .toString()
+            .trim();
+    final duration = (doc['duration'] ?? '5-10 minutes').toString().trim();
+    final chunkEnd = _activeKnowledgeSteps.length >= 3
+        ? 3
+        : _activeKnowledgeSteps.length;
+
+    final lines = <String>[];
+    lines.add('**$_activeKnowledgeTitle** ($duration)');
+    if (description.isNotEmpty) {
+      lines.add('');
+      lines.add(description);
+    }
+    if (chunkEnd > 0) {
+      lines.add('');
+      lines.add('**Steps to start now:**');
+      for (int i = 0; i < chunkEnd; i++) {
+        lines.add('${i + 1}. ${_activeKnowledgeSteps[i]}');
+      }
+      _activeKnowledgeStepCursor = chunkEnd;
+    }
+    return lines.join('\n');
+  }
+
+  String _continueKnowledgeThread() {
+    if (_activeKnowledgeSteps.isEmpty) {
+      return 'Let\'s continue gently. What part do you want to focus on next?';
+    }
+
+    if (_activeKnowledgeStepCursor >= _activeKnowledgeSteps.length) {
+      return 'You\'ve completed the core steps for $_activeKnowledgeTitle. Next, repeat this once more today and notice one small body change (breath, muscle tension, or heartbeat).';
+    }
+
+    final start = _activeKnowledgeStepCursor;
+    final end = (start + 2) > _activeKnowledgeSteps.length
+        ? _activeKnowledgeSteps.length
+        : (start + 2);
+
+    final lines = <String>['**Next steps:**'];
+    for (int i = start; i < end; i++) {
+      lines.add('${i + 1}. ${_activeKnowledgeSteps[i]}');
+    }
+    _activeKnowledgeStepCursor = end;
+
+    if (_activeKnowledgeStepCursor >= _activeKnowledgeSteps.length) {
+      lines.add('');
+      lines.add(
+        'You are doing well. After this round, take 30 seconds to rate your calm from 1 to 10.',
+      );
+    }
+
+    return lines.join('\n');
+  }
+
+  String _buildEmotionalizedKnowledgeReply(
+    String userText,
+    String knowledgeBody,
+  ) {
+    final name =
+        ((_userContextSummary['userName'] as String?)?.trim().isNotEmpty ??
+            false)
+        ? (_userContextSummary['userName'] as String).trim()
+        : 'Sanuji';
+
+    return '$name, thank you for sharing this.\n'
+        'It makes sense that this feels heavy right now, and we can take it one step at a time.\n\n'
+        '$knowledgeBody\n\n'
+        'Which step feels easiest to begin with right now?\n'
+        'Try one small step first and tell me how your body feels after it.';
+  }
+
+  ChatResult _buildKnowledgeResult({
+    required String userText,
+    required String knowledgeResponse,
+    required EmotionProfile emotion,
+    required int stressLevel,
+  }) {
+    final responseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
+    _history.add(
+      ChatMessage(
+        role: 'model',
+        text: knowledgeResponse,
+        timestamp: DateTime.now(),
+        messageId: responseId,
+      ),
+    );
+    _updateSessionMemory();
+    return ChatResult(
+      reply: knowledgeResponse,
+      userEmotion: emotion,
+      stressLevel: stressLevel,
+      suggestions: _buildAdaptiveSuggestions(
+        userText: userText,
+        crisis: (tier1: false, tier2: false),
+        isKnowledgeQuery: true,
+        isDirectRecommendationRequest: false,
+        isVideoOnlyRequest: false,
+      ),
+      responseId: responseId,
+    );
+  }
+
+  String _buildLocalKnowledgeResponse(String userText) {
+    final name =
+        ((_userContextSummary['userName'] as String?)?.trim().isNotEmpty ??
+            false)
+        ? (_userContextSummary['userName'] as String).trim()
+        : 'Sanuji';
+    final lower = userText.toLowerCase();
+
+    if (lower.contains('breathing') || lower.contains('anxiety')) {
+      return 'Sanuji, let\'s do a short anxiety breathing reset now:\n'
+          '1. Inhale for 4 counts\n'
+          '2. Hold for 4 counts\n'
+          '3. Exhale for 6 counts\n'
+          '4. Repeat for 5 rounds\n\n'
+          'If your thoughts are racing, place one hand on your chest and follow the exhale slowly.';
+    }
+
+    if (lower.contains('sleep')) {
+      return 'Sanuji, here is a short sleep reset for tonight:\n'
+          '1. No bright screens for 30 minutes before bed\n'
+          '2. Do 4-7-8 breathing for 4 rounds\n'
+          '3. Write one line to offload thoughts\n'
+          '4. Keep room cool and lights dim\n\n'
+          'If you want, I can guide a 2-minute wind-down now.';
+    }
+
+    if (lower.contains('story')) {
+      return 'Sanuji, here is a short calming story: You are walking slowly on a quiet beach at sunset, each wave taking away one worry, each breath bringing steady calm back into your body. You reach a warm lighted space, sit down, and feel safe. Stay with that image for 60 seconds and breathe slowly.';
+    }
+
+    return '$name, here is a practical next step: choose one small calming action, do it for 3 minutes, then tell me how your body feels.';
+  }
+
+  ChatResult _buildLocalRouteAwareResult({
+    required String userText,
+    required EmotionProfile emotion,
+    required int stressLevel,
+    required ({bool tier1, bool tier2}) crisis,
+    required bool isKnowledgeQuery,
+    required bool isVideoOnlyRequest,
+    required List<Map<String, dynamic>> counselors,
+    required List<Map<String, dynamic>> resources,
+    Map<String, dynamic>? lastBookedCounsellor,
+  }) {
+    final directRecommendation = _isDirectRecommendationRequest(userText);
+
+    var reply = _buildRouteSpecificReply(
+      userText: userText,
+      crisis: crisis,
+      isKnowledgeQuery: isKnowledgeQuery,
+      isDirectRecommendationRequest: directRecommendation,
+      isVideoOnlyRequest: isVideoOnlyRequest,
+    );
+
+    if (reply.trim().isEmpty) {
+      reply = ChatPersonalizationService.instance.buildQuickActionReply(
+        userText,
+        emotion.dominantEmotion,
+      );
+    }
+
+    final responseId = 'm_${DateTime.now().millisecondsSinceEpoch}';
+    _history.add(
+      ChatMessage(
+        role: 'model',
+        text: reply,
+        timestamp: DateTime.now(),
+        messageId: responseId,
+        isCrisisResponse: crisis.tier2,
+      ),
+    );
+    _updateSessionMemory();
+
+    return ChatResult(
+      reply: reply,
+      userEmotion: emotion,
+      stressLevel: stressLevel,
+      isTier2Crisis: crisis.tier2,
+      suggestions: _buildAdaptiveSuggestions(
+        userText: userText,
+        crisis: crisis,
+        isKnowledgeQuery: isKnowledgeQuery,
+        isDirectRecommendationRequest: directRecommendation,
+        isVideoOnlyRequest: isVideoOnlyRequest,
+      ),
+      recommendedCounselors: counselors,
+      recommendedResources: resources,
+      lastBookedCounsellor: lastBookedCounsellor,
+      responseId: responseId,
+    );
+  }
+
+  bool _looksLikeGenericSupportReply(String reply) {
+    final lower = reply.toLowerCase();
+    return lower.contains("i'm here to support you") ||
+        lower.contains('i am here to support you') ||
+        (lower.contains('explore what\'s on your mind') &&
+            lower.contains('practical coping tips'));
+  }
+
+  bool _isEventMessage(String userText) {
+    final lower = userText.toLowerCase();
+    return lower.contains('appointment') ||
+        lower.contains('doctor') ||
+        lower.contains('exam') ||
+        lower.contains('deadline') ||
+        lower.contains('trip') ||
+        lower.contains('travel');
+  }
+
+  bool _isDistressMessage(String userText) {
+    final lower = userText.toLowerCase();
+    return lower.contains('overwhelm') ||
+        lower.contains('can\'t slow') ||
+        lower.contains('cant slow') ||
+        lower.contains('racing thoughts') ||
+        lower.contains('falling apart') ||
+        lower.contains('anxious');
+  }
+
+  String _buildRouteSpecificReply({
+    required String userText,
+    required ({bool tier1, bool tier2}) crisis,
+    required bool isKnowledgeQuery,
+    required bool isDirectRecommendationRequest,
+    required bool isVideoOnlyRequest,
+  }) {
+    final name =
+        ((_userContextSummary['userName'] as String?)?.trim().isNotEmpty ??
+            false)
+        ? (_userContextSummary['userName'] as String).trim()
+        : 'Sanuji';
+
+    if (crisis.tier1) {
+      return 'Sanuji, I hear you and you are not alone. Please reach immediate support now. I can help you contact a crisis hotline and your counsellor right away.';
+    }
+
+    if (isKnowledgeQuery) {
+      return _buildLocalKnowledgeResponse(userText);
+    }
+
+    if (isDirectRecommendationRequest) {
+      if (isVideoOnlyRequest) {
+        return '$name, I found a helpful video for you. I\'m showing it below so you can play it right away.';
+      }
+      if (_isCounselorOnlyRequest(userText)) {
+        return '$name, I found a counsellor for you. You can view their profile and book a session below.';
+      }
+      return '$name, I found support options for you. I\'m showing a counselor and a helpful video/resource card below so you can take action now.';
+    }
+
+    if (_isEventMessage(userText)) {
+      return '$name, I saved this event and set follow-up reminders for you. I\'ll check in before and after it so you feel supported.';
+    }
+
+    if (crisis.tier2 || _isDistressMessage(userText)) {
+      return '$name, thank you for sharing this with me.\n'
+          'It makes complete sense that this feels overwhelming right now.\n'
+          'Would you like to tell me what part feels hardest in this moment?\n'
+          'For now, try 4-4-6 breathing for five rounds and loosen your shoulders as you exhale.\n'
+          'You are doing the right thing by reaching out, and I\'m here with you step by step.';
+    }
+
+    return '$name, I\'m with you. Tell me what feels most important right now, and we\'ll work through it step by step.';
+  }
+
+  // -------- Session Persistence --------
+
+  Future<void> _saveSession() async => await _sessionService.saveSession(
+    sessionId: _currentSessionId ?? '',
+    startTime: _sessionStartAt ?? DateTime.now(),
+    messages: _history,
+    title: _sessionTitle,
+    crisisDetected: _sessionCrisisDetected,
+    sessionMemory: _sessionMemory,
+  );
+
+  String get _sessionTitle {
+    if (_history.isEmpty) return 'Chat session';
+    final firstUserMsgs = _history.where((m) => m.isUser).toList();
+    if (firstUserMsgs.isEmpty) return 'Chat session';
+    final firstUserMsg = firstUserMsgs.first;
+    return _sessionService.buildSessionTitle(firstUserMsg.text);
+  }
+
+  Future<List<ChatSessionSummary>> getChatSessions() =>
+      _sessionService.getChatSessions();
+
+  Future<List<ChatMessage>> loadSessionMessages(String sessionId) =>
+      _sessionService.loadSessionMessages(sessionId);
+
+  Future<void> deleteSession(String sessionId) =>
+      _sessionService.deleteSession(sessionId);
+
+  Future<Map<String, dynamic>> loadSessionUiState(String sessionId) =>
+      _sessionService.loadSessionUiState(sessionId);
+
+  Future<void> persistSessionUiState({required ChatResult result}) async {
+    if ((_currentSessionId ?? '').isEmpty) return;
+
+    if (result.isTier1Crisis || result.isTier2Crisis) {
+      _uiShowHelplines = true;
+      if (result.responseId != null && result.responseId!.isNotEmpty) {
+        _uiCrisisAnchorIds.add(result.responseId!);
+      }
+    }
+
+    if (result.responseId != null &&
+        result.responseId!.isNotEmpty &&
+        (result.recommendedCounselors.isNotEmpty ||
+            result.recommendedResources.isNotEmpty)) {
+      _uiRecommendationAnchors.removeWhere(
+        (a) => (a['responseId']?.toString() ?? '') == result.responseId,
+      );
+      _uiRecommendationAnchors.add({
+        'responseId': result.responseId!,
+        'counselors': result.recommendedCounselors,
+        'resources': result.recommendedResources,
+      });
+    }
+
+    _uiLastBookedCounsellor = result.lastBookedCounsellor;
+
+    await _sessionService.saveSessionUiState(
+      sessionId: _currentSessionId!,
+      recommendationAnchors: _uiRecommendationAnchors,
+      crisisAnchorIds: _uiCrisisAnchorIds.toList(),
+      showHelplines: _uiShowHelplines,
+      lastBookedCounsellor: _uiLastBookedCounsellor,
+    );
+  }
+
+  Future<void> saveFeedback({
+    required String sessionId,
+    required String messageId,
+    required int rating,
+  }) => _sessionService.saveFeedback(
+    sessionId: sessionId,
+    messageId: messageId,
+    rating: rating,
+  );
+
+  void clearSession() {
+    _history.clear();
+    _sessionMemory = '';
+    _sessionCrisisDetected = false;
+    _scopeDisclaimerShown = false;
+    _uiRecommendationAnchors.clear();
+    _uiCrisisAnchorIds.clear();
+    _uiShowHelplines = false;
+    _uiLastBookedCounsellor = null;
+    _clearKnowledgeThread();
+    _currentSessionId = null;
+    _sessionStartAt = null;
+    _session = null;
+  }
+
+  // -------- Crisis Response Helpers --------
+
+  Future<List<String>> _fetchUserBookedCounsellors() async {
+    if (_uid == 'anonymous') return [];
+    try {
+      final snap = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: _uid)
+          .where('status', isEqualTo: 'confirmed')
+          .get();
+      final counsellorIds = <String>{};
+      for (final doc in snap.docs) {
+        final counsellorId =
+            doc.data()['counselorId'] ?? doc.data()['counsellorId'];
+        if (counsellorId != null) {
+          counsellorIds.add(counsellorId.toString());
+        }
+      }
+      return counsellorIds.toList();
+    } catch (e) {
+      debugPrint('Fetch booked counsellours error: $e');
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> _fetchLastBookedCounsellor() async {
+    if (_uid == 'anonymous') return null;
+    try {
+      final snap = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: _uid)
+          .where('status', isEqualTo: 'confirmed')
+          .limit(20)
+          .get();
+      if (snap.docs.isEmpty) return null;
+
+      final docs = snap.docs.toList();
+      docs.sort((a, b) {
+        final aAt = a.data()['createdAt'];
+        final bAt = b.data()['createdAt'];
+        final aDate = aAt is Timestamp
+            ? aAt.toDate()
+            : DateTime.fromMillisecondsSinceEpoch(0);
+        final bDate = bAt is Timestamp
+            ? bAt.toDate()
+            : DateTime.fromMillisecondsSinceEpoch(0);
+        return bDate.compareTo(aDate);
+      });
+
+      final latest = docs.first.data();
+      return {
+        'id': (latest['counselorId'] ?? latest['counsellorId'] ?? '')
+            .toString(),
+        'profileId': (latest['counselorId'] ?? latest['counsellorId'] ?? '')
+            .toString(),
+        'name':
+            (latest['counselorName'] ??
+                    latest['counsellorName'] ??
+                    'Your Counsellor')
+                .toString(),
+        'specialization': (latest['specialization'] ?? '').toString(),
+      };
+    } catch (e) {
+      debugPrint('Fetch last booked counsellor error: $e');
+      return null;
+    }
+  }
+
+  bool _isDirectRecommendationRequest(String userText) {
+    final lower = userText.toLowerCase();
+    return lower.contains('counselor') ||
+        lower.contains('counsellor') ||
+        lower.contains('therapist') ||
+        lower.contains('need help') ||
+        lower.contains('professional') ||
+        lower.contains('video') ||
+        lower.contains('resource') ||
+        lower.contains('meditation') ||
+        lower.contains('audio') ||
+        lower.contains('helpful');
+  }
+
+  bool _isVideoOnlyRecommendationRequest(String userText) {
+    final lower = userText.toLowerCase();
+    final asksForVideo =
+        lower.contains('video') ||
+        lower.contains('watch') ||
+        lower.contains('play');
+    final asksForCounselor =
+        lower.contains('counselor') ||
+        lower.contains('counsellor') ||
+        lower.contains('therapist');
+    return asksForVideo && !asksForCounselor;
+  }
+
+  bool _isCounselorOnlyRequest(String userText) {
+    final lower = userText.toLowerCase();
+    final asksForCounselor =
+        lower.contains('counselor') ||
+        lower.contains('counsellor') ||
+        lower.contains('therapist');
+    final asksForVideo =
+        lower.contains('video') ||
+        lower.contains('watch') ||
+        lower.contains('play') ||
+        lower.contains('resource') ||
+        lower.contains('meditation') ||
+        lower.contains('audio');
+    return asksForCounselor && !asksForVideo;
+  }
+
+  Future<void> _extractAndSavePersonalizationFacts(String userText) async {
+    if (_uid == 'anonymous') return;
+    try {
+      final lower = userText.toLowerCase();
+      final facts = <String, dynamic>{};
+
+      // Extract preferences
+      if (lower.contains('prefer') || lower.contains('i like')) {
+        facts['preference_stated'] = true;
+        if (lower.contains('short')) {
+          facts['reply_preference'] = 'short';
+        }
+        if (lower.contains('long')) {
+          facts['reply_preference'] = 'long';
+        }
+        if (lower.contains('detailed')) {
+          facts['reply_preference'] = 'detailed';
+        }
+      }
+
+      if (lower.contains('hate') ||
+          lower.contains('dislike') ||
+          lower.contains('don\'t like')) {
+        facts['dislike_stated'] = true;
+        if (lower.contains('morning')) {
+          facts['dislike_time'] = 'morning';
+        }
+        if (lower.contains('night')) {
+          facts['dislike_time'] = 'night';
+        }
+        if (lower.contains('evening')) {
+          facts['dislike_time'] = 'evening';
+        }
+      }
+
+      // Extract goals and concerns
+      if (lower.contains('goal') ||
+          lower.contains('want to') ||
+          lower.contains('wish to') ||
+          lower.contains('trying to')) {
+        facts['has_goal'] = true;
+        if (lower.contains('better at')) {
+          facts['improvement_goal'] = true;
+        }
+        if (lower.contains('presentation') ||
+            lower.contains('public speaking')) {
+          facts['goal_domain'] = 'public_speaking';
+        }
+        if (lower.contains('sleep')) {
+          facts['goal_domain'] = 'sleep';
+        }
+        if (lower.contains('anxiety') || lower.contains('anxious')) {
+          facts['goal_domain'] = 'anxiety_management';
+        }
+        if (lower.contains('stress')) {
+          facts['goal_domain'] = 'stress_management';
+        }
+      }
+
+      // Extract concerns
+      if (lower.contains('anxiety') || lower.contains('anxious')) {
+        facts['concern_anxiety'] = true;
+      }
+      if (lower.contains('depression') || lower.contains('depressed')) {
+        facts['concern_depression'] = true;
+      }
+      if (lower.contains('loneliness') || lower.contains('alone')) {
+        facts['concern_loneliness'] = true;
+      }
+      if (lower.contains('sleep') || lower.contains('insomnia')) {
+        facts['concern_sleep'] = true;
+      }
+
+      if (facts.isNotEmpty) {
+        // Save to personalization collection
+        await _firestore
+            .collection('users')
+            .doc(_uid)
+            .collection('personalization')
+            .doc('extracted_facts')
+            .set({
+              ...facts,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+        debugPrint('Personalization facts extracted and saved: $facts');
+      }
+    } catch (e) {
+      debugPrint('Personalization facts extraction error: $e');
+    }
+  }
+
+  // -------- Legacy compatibility methods --------
+
+  @visibleForTesting
+  static ({bool tier1, bool tier2}) assessCrisisStaticForTest(String text) {
+    final lower = text.toLowerCase();
+    final tier1 = ChatCrisisService.tier1Keywords.any(lower.contains);
+    if (tier1) return (tier1: true, tier2: false);
+    final tier2 =
+        ChatCrisisService.tier2Keywords.any(lower.contains) ||
+        ChatCrisisService.tier2EscalationPhrases.any(lower.contains);
+    return (tier1: false, tier2: tier2);
+  }
+
+  @visibleForTesting
+  static String normalizeLevelStaticForTest(String level) {
+    final lower = level.toLowerCase().trim();
+    if (lower == 'high') return 'high';
+    if (lower == 'low') return 'low';
+    return 'moderate';
+  }
+
+  @visibleForTesting
+  static String psychoeducationSnippetStaticForTest(String text) {
+    final lower = text.toLowerCase();
+    var key = 'stress';
+    if (lower.contains('anx')) {
+      key = 'anxiety';
+    } else if (lower.contains('lonel') || lower.contains('alone')) {
+      key = 'loneliness';
+    } else if (lower.contains('sleep') || lower.contains('insomnia')) {
+      key = 'sleep';
+    } else if (lower.contains('grief') || lower.contains('loss')) {
+      key = 'grief';
+    }
+    return ChatKnowledgeService.psychoeducationSnippets[key] ?? '';
+  }
+
+  @visibleForTesting
+  static List<String> suggestionChipsStaticForTest({
+    required EmotionProfile emotion,
+    required bool tier1,
+    required bool tier2,
+  }) {
+    if (tier1) {
+      return const [
+        'Call crisis hotline',
+        'Emergency support',
+        'Contact trusted person',
+        'Find nearest hospital',
+      ];
+    }
+
+    if (tier2) {
+      return const [
+        'Talk to a counselor',
+        'Grounding exercise',
+        'Reach out to a friend',
+        'Breathing technique',
+      ];
+    }
+
+    if (emotion.dominantEmotion.toLowerCase().contains('anx')) {
+      return const [
+        'Anxiety management tips',
+        'Grounding exercise',
+        'Stress relief breathing',
+        'Talk to a counselor',
+      ];
+    }
+
+    return const [
+      'Help me sleep better',
+      'Anxiety management tips',
+      'Tell me a story',
+      'Mood-lifting activity',
+    ];
+  }
+
+  @visibleForTesting
+  Future<List<Map<String, dynamic>>> getRecommendedCounselors() async =>
+      await _recommendationService.getRecommendedCounselors(
+        _userContextSummary,
+      );
+
+  @visibleForTesting
+  Future<List<Map<String, dynamic>>> getRecommendedResources() async =>
+      await _recommendationService.getRecommendedResources(_userContextSummary);
+
+  Future<void> saveCurrentSession() => _saveSession();
+
   Future<String> getOpeningGreeting() async {
     if (_session == null) await startSession();
 
-    final name = (userContextSummary['userName'] as String?) ?? 'there';
+    final name = (userContextSummary['userName'] as String?) ?? 'Sanuji';
     final unresolved = List<String>.from(
       userContextSummary['unresolvedConcerns'] as List? ?? const [],
     );
 
-    if (unresolved.isNotEmpty) {
-      final topic = unresolved.first;
-      final greeting =
-          'Hi $name, last time we talked about $topic. How has that been since we last spoke?';
-      _history.add(
-        ChatMessage(
-          role: 'model',
-          text: greeting,
-          timestamp: DateTime.now(),
-          messageId: 'm_${DateTime.now().millisecondsSinceEpoch}',
-        ),
-      );
-      await saveCurrentSession();
-      return greeting;
-    }
+    final greeting = unresolved.isNotEmpty
+        ? 'Hi $name, we talked about "${unresolved.first}" last time. How has that been?'
+        : 'Hi $name, I am glad you are here. How are you feeling today?';
 
-    final greeting =
-        'Hi $name, I am glad you are here. How are you feeling today?';
     _history.add(
       ChatMessage(
         role: 'model',
@@ -1093,231 +1372,10 @@ Rules:
         messageId: 'm_${DateTime.now().millisecondsSinceEpoch}',
       ),
     );
-    await saveCurrentSession();
+    // Do NOT save here — saving a greeting-only session gives every entry
+    // a generic "Chat session" title because no user message exists yet.
+    // The session will be saved properly after the user sends their first
+    // message (which provides a meaningful title).
     return greeting;
-  }
-
-  String _sessionDominantEmotion() {
-    final emotions = _history
-        .where((m) => m.isUser && m.userEmotion != null)
-        .map((m) => m.userEmotion!.dominantEmotion)
-        .toList();
-    if (emotions.isEmpty) return 'neutral';
-    final freq = <String, int>{};
-    for (final e in emotions) {
-      freq[e] = (freq[e] ?? 0) + 1;
-    }
-    return freq.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-  }
-
-  List<String> _extractTopics() {
-    final userText = _history
-        .where((m) => m.isUser)
-        .map((m) => m.text.toLowerCase())
-        .join(' ');
-    final map = <String, List<String>>{
-      'work pressure': ['work', 'deadline', 'job', 'office'],
-      'anxiety': ['anxious', 'panic', 'worry', 'overthinking'],
-      'loneliness': ['lonely', 'alone', 'isolated'],
-      'sleep': ['sleep', 'insomnia', 'night'],
-      'grief': ['loss', 'grief', 'passed away'],
-      'relationships': ['relationship', 'partner', 'friend', 'family'],
-    };
-
-    final topics = <String>[];
-    map.forEach((topic, keys) {
-      if (keys.any(userText.contains)) topics.add(topic);
-    });
-    return topics;
-  }
-
-  List<String> _extractUnresolvedConcerns() {
-    final concerns = <String>{};
-    for (final m in _history.where((m) => m.isUser)) {
-      final t = m.text.toLowerCase();
-      if (t.contains('still') ||
-          t.contains('again') ||
-          t.contains('not getting better')) {
-        concerns.add(m.text);
-      }
-    }
-    return concerns.take(6).toList();
-  }
-
-  String _buildSessionSummary() {
-    final users = _history.where((m) => m.isUser).map((m) => m.text).toList();
-    final models = _history.where((m) => !m.isUser).map((m) => m.text).toList();
-    final userPart = users.isEmpty ? '' : users.last;
-    final modelPart = models.isEmpty ? '' : models.last;
-    final summary =
-        'User mainly discussed: ${userPart.length > 120 ? userPart.substring(0, 120) : userPart}. '
-        'Support provided focused on emotional validation and practical coping.';
-    return modelPart.isEmpty ? summary : summary;
-  }
-
-  Future<void> saveCurrentSession() async {
-    if (_history.isEmpty || _currentSessionId == null || _uid == 'anonymous') {
-      return;
-    }
-
-    final modelMsgs = _history
-        .where((m) => !m.isUser)
-        .map((m) => m.text)
-        .toList();
-    final preview = modelMsgs.isNotEmpty
-        ? (modelMsgs.first.length > 120
-              ? modelMsgs.first.substring(0, 120)
-              : modelMsgs.first)
-        : 'Chat session';
-
-    final topics = _extractTopics();
-    final unresolved = _extractUnresolvedConcerns();
-
-    await _sessionsRef.doc(_currentSessionId).set({
-      'sessionId': _currentSessionId,
-      'userId': _uid,
-      'startTime': _sessionStartAt ?? DateTime.now(),
-      'endTime': DateTime.now(),
-      'createdAt': _sessionStartAt ?? DateTime.now(),
-      'updatedAt': DateTime.now(),
-      'preview': preview,
-      'messageCount': _history.length,
-      'dominantEmotion': _sessionDominantEmotion(),
-      'messages': _history.map((m) => m.toMap()).toList(),
-      'messageLog': _history.map((m) => m.toMap()).toList(),
-      'sessionSummary': _buildSessionSummary(),
-      'topicsDiscussed': topics,
-      'unresolvedConcerns': unresolved,
-      'crisisDetected': _sessionCrisisDetected,
-      'sessionMemory': _sessionMemory,
-    }, SetOptions(merge: true));
-  }
-
-  Future<List<ChatSessionSummary>> getChatSessions() async {
-    if (_uid == 'anonymous') return [];
-    try {
-      final snap = await _sessionsRef
-          .orderBy('updatedAt', descending: true)
-          .limit(50)
-          .get();
-      return snap.docs.map((doc) {
-        final d = doc.data();
-        return ChatSessionSummary(
-          sessionId: doc.id,
-          createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-          updatedAt: (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-          preview: d['preview'] ?? 'Chat session',
-          messageCount: (d['messageCount'] ?? 0) as int,
-          dominantEmotion: d['dominantEmotion'] ?? 'neutral',
-        );
-      }).toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<List<ChatMessage>> loadSessionMessages(String sessionId) async {
-    if (_uid == 'anonymous') return [];
-    try {
-      final doc = await _sessionsRef.doc(sessionId).get();
-      if (!doc.exists) return [];
-      final data = doc.data()!;
-      final raw = List<Map<String, dynamic>>.from(
-        (data['messages'] as List).map((e) => Map<String, dynamic>.from(e)),
-      );
-      return raw.map(ChatMessage.fromMap).toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> deleteSession(String sessionId) async {
-    if (_uid == 'anonymous') return;
-    await _sessionsRef.doc(sessionId).delete();
-  }
-
-  Future<void> saveFeedback({
-    required String sessionId,
-    required String messageId,
-    required int rating,
-    String? feedbackTag,
-  }) async {
-    if (_uid == 'anonymous') return;
-    await _firestore.collection('ChatFeedback').add({
-      'userId': _uid,
-      'sessionId': sessionId,
-      'messageId': messageId,
-      'rating': rating,
-      'feedbackTag': feedbackTag ?? '',
-      'timestamp': FieldValue.serverTimestamp(),
-    });
-  }
-
-  Future<List<Map<String, dynamic>>> getRecommendedCounselors() async {
-    final concern = (userContextSummary['stressLevel'] == 'high')
-        ? 'stress'
-        : (userContextSummary['anxietyLevel'] == 'high')
-        ? 'anxiety'
-        : (userContextSummary['lonelinessLevel'] == 'high')
-        ? 'loneliness'
-        : 'general';
-
-    QuerySnapshot<Map<String, dynamic>> snap;
-    try {
-      snap = await _firestore.collection('counselors').limit(6).get();
-      if (snap.docs.isEmpty) {
-        snap = await _firestore.collection('counsellors').limit(6).get();
-      }
-    } catch (_) {
-      return [];
-    }
-
-    final all = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
-    all.sort((a, b) {
-      final sa = ((a['specialization'] ?? a['specialisation'] ?? '') as String)
-          .toLowerCase();
-      final sb = ((b['specialization'] ?? b['specialisation'] ?? '') as String)
-          .toLowerCase();
-      final ma = sa.contains(concern) ? 1 : 0;
-      final mb = sb.contains(concern) ? 1 : 0;
-      return mb.compareTo(ma);
-    });
-    return all.take(3).toList();
-  }
-
-  Future<List<Map<String, dynamic>>> getRecommendedResources() async {
-    try {
-      final themes = List<String>.from(
-        userContextSummary['journalThemes'] as List? ?? const [],
-      );
-      final q = await _firestore.collectionGroup('videos').limit(12).get();
-      final items = q.docs.map((d) => {'id': d.id, ...d.data()}).toList();
-      if (themes.isEmpty) return items.take(3).toList();
-
-      items.sort((a, b) {
-        final at = ((a['title'] ?? '') as String).toLowerCase();
-        final bt = ((b['title'] ?? '') as String).toLowerCase();
-        final ascore = themes.where((t) => at.contains(t.toLowerCase())).length;
-        final bscore = themes.where((t) => bt.contains(t.toLowerCase())).length;
-        return bscore.compareTo(ascore);
-      });
-      return items.take(3).toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  void clearSession() {
-    saveCurrentSession();
-    _history.clear();
-    _session = null;
-    _model = null;
-    _currentSessionId = null;
-    _sessionStartAt = null;
-    _sessionMemory = '';
-    _sessionCrisisDetected = false;
-    _scopeDisclaimerShown = false;
-    _usedSnippets.clear();
-    _userTurnCount = 0;
   }
 }

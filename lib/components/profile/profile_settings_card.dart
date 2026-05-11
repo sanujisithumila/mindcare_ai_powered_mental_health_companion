@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
 import '../../services/data_privacy_service.dart';
 import '../../routes/routes.dart';
@@ -13,17 +14,39 @@ class SettingsCard extends StatelessWidget {
     required this.accentGreen,
   });
 
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  bool _isSinhalaOrTamil(BuildContext context) {
+    final code = Localizations.localeOf(context).languageCode;
+    return code == 'si' || code == 'ta';
+  }
+
   Future<void> _handleLogout(BuildContext context) async {
+    final l = AppLocalizations.of(context)!;
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirm Logout'),
-        content: const Text('Are you sure you want to logout?'),
+        title: Text(
+          l.confirmLogoutTitle,
+          style: TextStyle(
+            fontSize: _isSinhalaOrTamil(context) ? 17 : 22,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          l.confirmLogoutMessage,
+          style: TextStyle(fontSize: _isSinhalaOrTamil(context) ? 12 : 14),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: TextStyle(color: Colors.grey[600])),
+            child: Text(l.cancel, style: TextStyle(color: Colors.grey[600])),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -34,18 +57,13 @@ class SettingsCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text('Logout'),
+            child: Text(l.logout),
           ),
         ],
       ),
     );
 
     if (shouldLogout == true && context.mounted) {
-      // Capture navigator BEFORE calling signOut.
-      // When signOut() fires the Firebase authStateChanges event, UserProvider
-      // sets user=null which causes the profile screen to unmount SettingsCard.
-      // If we check context.mounted AFTER signOut, it returns false and
-      // navigation never happens — leaving the user stuck on the spinner.
       final nav = Navigator.of(context);
       try {
         await AuthService().signOut();
@@ -64,25 +82,80 @@ class SettingsCard extends StatelessWidget {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
-          children: const [
-            Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
-            SizedBox(width: 12),
-            Text('Delete Account?'),
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.red,
+              size: 28,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _t(
+                  context,
+                  'Delete Account?',
+                  'ගිණුම මකා දමන්නද?',
+                  'கணக்கை நீக்கவா?',
+                ),
+                style: TextStyle(
+                  fontSize: _isSinhalaOrTamil(context) ? 19 : 21,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'This action will permanently delete:',
-              style: TextStyle(fontWeight: FontWeight.w600),
+            Text(
+              _t(
+                context,
+                'This action will permanently delete:',
+                'මෙම ක්‍රියාව ස්ථිරවම මකා දමයි:',
+                'இந்த செயல் நிரந்தரமாக நீக்கும்:',
+              ),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: _isSinhalaOrTamil(context) ? 13 : 14,
+              ),
             ),
             const SizedBox(height: 12),
-            _buildDeleteItem('All your personal information'),
-            _buildDeleteItem('Mood logs and journal entries'),
-            _buildDeleteItem('Session history and data'),
-            _buildDeleteItem('Your account credentials'),
+            _buildDeleteItem(
+              _t(
+                context,
+                'All your personal information',
+                'ඔබගේ සියලු පුද්ගලික තොරතුරු',
+                'உங்கள் அனைத்து தனிப்பட்ட தகவலும்',
+              ),
+            ),
+            _buildDeleteItem(
+              _t(
+                context,
+                'Mood logs and journal entries',
+                'මනෝභාව සටහන් සහ දිනපොත ප්‍රවේශයන්',
+                'மனநிலை பதிவுகள் மற்றும் ஜர்னல் பதிவுகள்',
+              ),
+            ),
+            _buildDeleteItem(
+              _t(
+                context,
+                'Session history and data',
+                'සැසි ඉතිහාසය සහ දත්ත',
+                'அமர்வு வரலாறு மற்றும் தரவு',
+              ),
+            ),
+            _buildDeleteItem(
+              _t(
+                context,
+                'Your account credentials',
+                'ඔබගේ ගිණුම් පිවිසුම් තොරතුරු',
+                'உங்கள் கணக்கு நுழைவு விவரங்கள்',
+              ),
+            ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -92,12 +165,17 @@ class SettingsCard extends StatelessWidget {
                 border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
               ),
               child: Row(
-                children: const [
+                children: [
                   Icon(Icons.info_outline, color: Colors.red, size: 20),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'This cannot be undone',
+                      _t(
+                        context,
+                        'This cannot be undone',
+                        'මෙය ආපසු හැරවිය නොහැක',
+                        'இதை மீட்டெடுக்க முடியாது',
+                      ),
                       style: TextStyle(
                         color: Colors.red,
                         fontWeight: FontWeight.w600,
@@ -113,7 +191,7 @@ class SettingsCard extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(_t(context, 'Cancel', 'අවලංගු කරන්න', 'ரத்து செய்')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
@@ -123,7 +201,14 @@ class SettingsCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text('Delete Permanently'),
+            child: Text(
+              _t(
+                context,
+                'Delete Permanently',
+                'ස්ථිරව මකා දමන්න',
+                'நிரந்தரமாக நீக்கு',
+              ),
+            ),
           ),
         ],
       ),
@@ -143,7 +228,14 @@ class SettingsCard extends StatelessWidget {
               children: [
                 CircularProgressIndicator(color: accentGreen),
                 const SizedBox(height: 16),
-                const Text('Deleting your data...'),
+                Text(
+                  _t(
+                    context,
+                    'Deleting your data...',
+                    'ඔබගේ දත්ත මකා දමමින්...',
+                    'உங்கள் தரவை நீக்குகிறது...',
+                  ),
+                ),
               ],
             ),
           ),
@@ -213,7 +305,14 @@ class SettingsCard extends StatelessWidget {
         children: [
           const Icon(Icons.close, color: Colors.red, size: 16),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 13),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -275,66 +374,80 @@ class SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Column(
       children: [
         // Settings group
         Card(
           elevation: 2,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
-          color: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Column(
-              children: [
-                _settingsTile(
-                  context: context,
-                  icon: Icons.privacy_tip_rounded,
-                  title: 'Privacy Settings',
-                  iconColor: const Color(0xFF0E365E),
-                  iconBg: const Color(0xFFE8EEF5),
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/privacy_settings'),
-                ),
-                _divider(),
-                _settingsTile(
-                  context: context,
-                  icon: Icons.lock_rounded,
-                  title: 'Change Password',
-                  iconColor: const Color(0xFF00897B),
-                  iconBg: const Color(0xFFE0F7F4),
-                  onTap: () => Navigator.pushNamed(context, '/change_password'),
-                ),
-                _divider(),
-                _settingsTile(
-                  context: context,
-                  icon: Icons.language_rounded,
-                  title: 'Languages',
-                  iconColor: const Color(0xFF1976D2),
-                  iconBg: const Color(0xFFE3F0FC),
-                  onTap: () =>
-                      Navigator.pushNamed(context, AppRoutes.languageSettings),
-                ),
-                _divider(),
-                _settingsTile(
-                  context: context,
-                  icon: Icons.support_agent_rounded,
-                  title: 'Support & Help',
-                  iconColor: const Color(0xFF26A69A),
-                  iconBg: const Color(0xFFE0F4F2),
-                  onTap: () => Navigator.pushNamed(context, '/support_help'),
-                ),
-                _divider(),
-                _settingsTile(
-                  context: context,
-                  icon: Icons.feedback_rounded,
-                  title: 'Feedback',
-                  iconColor: const Color(0xFFF4A261),
-                  iconBg: const Color(0xFFFFF4EC),
-                  onTap: () => Navigator.pushNamed(context, '/feedback'),
-                ),
-              ],
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF8FCFF), Color(0xFFEFF8F4)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: const Color(0xFFDDECF5)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                children: [
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.privacy_tip_rounded,
+                    title: l.privacySettings,
+                    iconColor: const Color(0xFF0E365E),
+                    iconBg: const Color(0xFFE8EEF5),
+                    onTap: () =>
+                        Navigator.pushNamed(context, '/privacy_settings'),
+                  ),
+                  _divider(),
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.lock_rounded,
+                    title: l.changePassword,
+                    iconColor: const Color(0xFF00897B),
+                    iconBg: const Color(0xFFE0F7F4),
+                    onTap: () =>
+                        Navigator.pushNamed(context, '/change_password'),
+                  ),
+                  _divider(),
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.language_rounded,
+                    title: l.languages,
+                    iconColor: const Color(0xFF1976D2),
+                    iconBg: const Color(0xFFE3F0FC),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.languageSettings,
+                    ),
+                  ),
+                  _divider(),
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.support_agent_rounded,
+                    title: l.supportAndHelp,
+                    iconColor: const Color(0xFF26A69A),
+                    iconBg: const Color(0xFFE0F4F2),
+                    onTap: () => Navigator.pushNamed(context, '/support_help'),
+                  ),
+                  _divider(),
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.feedback_rounded,
+                    title: l.feedback,
+                    iconColor: const Color(0xFFF4A261),
+                    iconBg: const Color(0xFFFFF4EC),
+                    onTap: () => Navigator.pushNamed(context, '/feedback'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -345,32 +458,42 @@ class SettingsCard extends StatelessWidget {
         Card(
           elevation: 2,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
-          color: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Column(
-              children: [
-                _settingsTile(
-                  context: context,
-                  icon: Icons.delete_forever_rounded,
-                  title: 'Delete My Data',
-                  subtitle: 'Permanently removes all your data',
-                  iconColor: Colors.red,
-                  iconBg: const Color(0xFFFFEBEE),
-                  onTap: () => _handleDeleteAccount(context),
-                ),
-                _divider(),
-                _settingsTile(
-                  context: context,
-                  icon: Icons.logout_rounded,
-                  title: 'Log Out',
-                  iconColor: Colors.red,
-                  iconBg: const Color(0xFFFFEBEE),
-                  onTap: () => _handleLogout(context),
-                ),
-              ],
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFFAFA), Color(0xFFFFF3F3)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: const Color(0xFFFFE1E1)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                children: [
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.delete_forever_rounded,
+                    title: l.deleteMyData,
+                    subtitle: l.permanentlyRemovesAllData,
+                    iconColor: Colors.red,
+                    iconBg: const Color(0xFFFFEBEE),
+                    onTap: () => _handleDeleteAccount(context),
+                  ),
+                  _divider(),
+                  _settingsTile(
+                    context: context,
+                    icon: Icons.logout_rounded,
+                    title: l.logout,
+                    iconColor: Colors.red,
+                    iconBg: const Color(0xFFFFEBEE),
+                    onTap: () => _handleLogout(context),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

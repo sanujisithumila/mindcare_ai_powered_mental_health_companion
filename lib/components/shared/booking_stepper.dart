@@ -19,17 +19,31 @@ class BookingStepper extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
       child: Row(
         children: [
-          _stepNode(1, 'Select Slot'),
+          _stepNode(context, 1, 'Select Slot', 'වේලාව', 'நேரம் தேர்வு'),
           _stepLine(currentStep > 1),
-          _stepNode(2, 'Payment'),
+          _stepNode(context, 2, 'Payment', 'ගෙවීම', 'கட்டணம்'),
           _stepLine(currentStep > 2),
-          _stepNode(3, 'Confirmed'),
+          _stepNode(context, 3, 'Confirmed', 'තහවුරු', 'உறுதி'),
         ],
       ),
     );
   }
 
-  Widget _stepNode(int step, String label) {
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  Widget _stepNode(
+    BuildContext context,
+    int step,
+    String en,
+    String si,
+    String ta,
+  ) {
+    final label = _t(context, en, si, ta);
     final done = currentStep > step;
     final active = currentStep == step;
     return Column(
@@ -60,12 +74,18 @@ class BookingStepper extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            color: active ? _navy : Colors.grey,
-            fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+        SizedBox(
+          width: 75,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10,
+              color: active ? _navy : Colors.grey,
+              fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+            ),
           ),
         ),
       ],

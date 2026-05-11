@@ -9,7 +9,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:open_filex/open_filex.dart';
 import '../../services/booking_service.dart';
+import '../../utils/localized_entities.dart';
 
 class CounsellingProgressScreen extends StatefulWidget {
   const CounsellingProgressScreen({super.key});
@@ -23,9 +27,17 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
   static const Color _navy = Color(0xFF0E365E);
   static const Color _teal = Color(0xFF00BFA5);
   static const Color _midBlue = Color(0xFF0D4F6B);
+  static const Color _sky = Color(0xFF4DD0E1);
 
   Map<String, dynamic> _stats = {};
   bool _loading = true;
+
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
 
   @override
   void initState() {
@@ -47,33 +59,162 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
     try {
       final bookings = await BookingService().getUserBookings();
       final now = DateTime.now();
-      final report = _buildReportContent(bookings, now);
+      final reportLines = _buildReportLines(bookings, now);
 
-      final dir = await getApplicationDocumentsDirectory();
+      Directory dir;
+      final downloadsDir = await getDownloadsDirectory();
+      if (downloadsDir != null) {
+        dir = downloadsDir;
+      } else if (Platform.isAndroid) {
+        dir = Directory('/storage/emulated/0/Download');
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
       final filename =
-          'mindcare_counselling_report_${DateFormat('yyyyMMdd_HHmm').format(now)}.txt';
+          'mindcare_counselling_report_${DateFormat('yyyyMMdd_HHmm').format(now)}.pdf';
       final file = File('${dir.path}/$filename');
-      await file.writeAsString(report);
+
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => [
+            pw.Text(
+              'MindCare Counselling Progress Report',
+              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text('Generated: ${DateFormat('yyyy-MM-dd HH:mm').format(now)}'),
+            pw.SizedBox(height: 16),
+            ...reportLines.map(
+              (line) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 6),
+                child: pw.Text(line, style: const pw.TextStyle(fontSize: 11)),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      await file.writeAsBytes(await doc.save());
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Report downloaded: ${file.path}'),
-          backgroundColor: const Color(0xFF2E7D32),
+      await showModalBottomSheet<void>(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         ),
+        builder: (sheetCtx) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _t(
+                    'Report Ready',
+                    'වාර්තාව සූදානම්',
+                    'அறிக்கை தயாராக உள்ளது',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _navy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  file.path,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final opened = await _openPdfFile(file.path);
+                          if (opened && mounted) {
+                            Navigator.pop(sheetCtx);
+                          }
+                        },
+                        child: Text(
+                          _t('Open PDF', 'PDF විවෘත කරන්න', 'PDF-ஐ திற'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        child: Text(_t('Done', 'හරි', 'முடிந்தது')),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not download report: $e'),
+          content: Text(
+            _t(
+              'Could not download report: $e',
+              'වාර්තාව බාගත කළ නොහැක: $e',
+              'அறிக்கையை பதிவிறக்க முடியவில்லை: $e',
+            ),
+          ),
           backgroundColor: Colors.redAccent,
         ),
       );
     }
   }
 
-  String _buildReportContent(
+  Future<bool> _openPdfFile(String path) async {
+    try {
+      final result = await OpenFilex.open(path);
+      if (result.type == ResultType.done) return true;
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              'Could not open PDF. Please install a PDF viewer app.',
+              'PDF විවෘත කළ නොහැක. කරුණාකර PDF viewer app එකක් ස්ථාපනය කරන්න.',
+              'PDF-ஐ திறக்க முடியவில்லை. தயவுசெய்து PDF viewer app-ஐ நிறுவவும்.',
+            ),
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              'Could not open PDF file.',
+              'PDF ගොනුව විවෘත කළ නොහැක.',
+              'PDF கோப்பைத் திறக்க முடியவில்லை.',
+            ),
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return false;
+    }
+  }
+
+  List<String> _buildReportLines(
     List<Map<String, dynamic>> bookings,
     DateTime now,
   ) {
@@ -81,77 +222,188 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
     final completed = (_stats['completed'] as int?) ?? 0;
     final upcoming = (_stats['upcoming'] as int?) ?? 0;
     final cancelled = (_stats['cancelled'] as int?) ?? 0;
-    final avgRating = (_stats['avgRating'] as double?) ?? 0;
     final spent = (_stats['totalSpent'] as double?) ?? 0;
 
     final lines = <String>[
-      'MindCare Counselling Progress Report',
-      'Generated: ${DateFormat('yyyy-MM-dd HH:mm').format(now)}',
-      '',
       'Summary',
       '-------',
       'Total Sessions: $total',
       'Completed: $completed',
       'Upcoming: $upcoming',
       'Cancelled: $cancelled',
-      'Average Rating: ${avgRating > 0 ? avgRating.toStringAsFixed(1) : 'N/A'}',
       'Total Invested: LKR ${spent.toInt()}',
       '',
-      'Session Details',
-      '---------------',
+      'Counselor-wise Session Analysis',
+      '-----------------------------',
     ];
 
     if (bookings.isEmpty) {
       lines.add('No sessions found.');
     } else {
+      DateTime parseDate(dynamic rawDate) {
+        if (rawDate is Timestamp) return rawDate.toDate();
+        if (rawDate is DateTime) return rawDate;
+        return DateTime.now();
+      }
+
+      final grouped = <String, List<Map<String, dynamic>>>{};
       for (final booking in bookings) {
-        final rawDate = booking['sessionDate'];
-        DateTime date;
-        if (rawDate is Timestamp) {
-          date = rawDate.toDate();
-        } else if (rawDate is DateTime) {
-          date = rawDate;
-        } else {
-          date = DateTime.now();
-        }
-
-        final counselor = (booking['counselorName'] as String?) ?? 'Counselor';
-        final specialization =
-            (booking['counselorSpecialisation'] as String?) ??
-            (booking['counselorSpecialization'] as String?) ??
-            'N/A';
-        final status = (booking['status'] as String?) ?? 'unknown';
-        final time = (booking['sessionTime'] as String?) ?? 'N/A';
-        final rating = booking['rating'];
-        final review =
-            (booking['reviews'] as String?) ??
-            (booking['review'] as String?) ??
-            '';
-
-        lines.add(
-          '- ${DateFormat('yyyy-MM-dd').format(date)} at $time | $counselor | $specialization | ${status.toUpperCase()}',
+        final counselor = localizePersonName(
+          context,
+          (booking['counselorName'] as String?) ?? 'Counselor',
         );
-        if (rating != null) {
-          lines.add('  Rating: $rating/5');
+        grouped
+            .putIfAbsent(counselor, () => <Map<String, dynamic>>[])
+            .add(booking);
+      }
+
+      final counselorNames = grouped.keys.toList()..sort();
+      final counselorTotals = <String, int>{};
+
+      for (final counselor in counselorNames) {
+        final counselorBookings = grouped[counselor]!
+          ..sort((a, b) {
+            return parseDate(
+              a['sessionDate'],
+            ).compareTo(parseDate(b['sessionDate']));
+          });
+
+        final totalForCounselor = counselorBookings.length;
+        final completedForCounselor = counselorBookings
+            .where(
+              (b) =>
+                  ((b['status'] as String?) ?? '').toLowerCase() == 'completed',
+            )
+            .length;
+        final confirmedForCounselor = counselorBookings
+            .where(
+              (b) =>
+                  ((b['status'] as String?) ?? '').toLowerCase() == 'confirmed',
+            )
+            .length;
+        final cancelledForCounselor = counselorBookings
+            .where(
+              (b) =>
+                  ((b['status'] as String?) ?? '').toLowerCase() == 'cancelled',
+            )
+            .length;
+
+        counselorTotals[counselor] = totalForCounselor;
+
+        final ratings = counselorBookings
+            .map((b) => b['rating'])
+            .where((r) => r is num)
+            .cast<num>()
+            .toList();
+        final avgRating = ratings.isEmpty
+            ? null
+            : ratings.fold<double>(0, (sum, r) => sum + r.toDouble()) /
+                  ratings.length;
+
+        final firstSpec = counselorBookings
+            .map(
+              (booking) => localizeCounselorSpecialization(
+                context,
+                (booking['counselorSpecialisation'] as String?) ??
+                    (booking['counselorSpecialization'] as String?) ??
+                    'N/A',
+              ),
+            )
+            .firstWhere(
+              (value) => value.trim().isNotEmpty,
+              orElse: () => 'N/A',
+            );
+
+        lines.add('Counselor: $counselor');
+        lines.add('Specialization: $firstSpec');
+        lines.add('Total Sessions: $totalForCounselor');
+        lines.add('Completed: $completedForCounselor');
+        lines.add('Confirmed: $confirmedForCounselor');
+        lines.add('Cancelled: $cancelledForCounselor');
+        lines.add(
+          'Average Rating: ${avgRating == null ? '-' : avgRating.toStringAsFixed(1)}/5',
+        );
+        lines.add('Sessions:');
+
+        for (final booking in counselorBookings) {
+          final date = parseDate(booking['sessionDate']);
+          final status = ((booking['status'] as String?) ?? 'unknown')
+              .toUpperCase();
+          final time = (booking['sessionTime'] as String?) ?? '-';
+          final rating = booking['rating'];
+          final review =
+              (booking['reviews'] as String?) ??
+              (booking['review'] as String?) ??
+              '';
+
+          lines.add(
+            '- ${DateFormat('yyyy-MM-dd').format(date)} at $time | $status',
+          );
+          lines.add('  Rating: ${rating == null ? '' : '$rating/5'}');
+          lines.add('  Review: ${review.trim()}');
         }
-        if (review.trim().isNotEmpty) {
-          lines.add('  Note: ${review.trim()}');
-        }
+
+        lines.add('');
+      }
+
+      final preferredCounselor = counselorTotals.entries.isEmpty
+          ? null
+          : (counselorTotals.entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value)))
+                .first;
+
+      lines.add('Counselor Selection Summary');
+      lines.add('--------------------------');
+      lines.add(
+        preferredCounselor == null
+            ? 'Most selected counselor: -'
+            : 'Most selected counselor: ${preferredCounselor.key} (${preferredCounselor.value} sessions)',
+      );
+      lines.add('Active upcoming sessions: $upcoming');
+      lines.add('Completed sessions so far: $completed');
+      lines.add('');
+      lines.add('Future Plan');
+      lines.add('-----------');
+      if (upcoming > 0) {
+        lines.add(
+          '- You already have $upcoming upcoming session${upcoming == 1 ? '' : 's'}. Keep the same pace and continue tracking your progress.',
+        );
+      } else {
+        lines.add(
+          '- Consider booking your next follow-up session to maintain therapy continuity.',
+        );
+      }
+      if (cancelled > 0) {
+        lines.add(
+          '- You have $cancelled cancelled session${cancelled == 1 ? '' : 's'}. Try rescheduling missed sessions to improve consistency.',
+        );
+      }
+      if (completed > 0) {
+        lines.add(
+          '- Continue sharing ratings and reviews after sessions for more personalized recommendations.',
+        );
       }
     }
-
-    lines.add('');
     lines.add('End of report.');
-    return lines.join('\n');
+    return lines;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFFFFCF5),
       appBar: AppBar(
-        backgroundColor: _navy,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_teal, _midBlue, _sky],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
@@ -160,9 +412,9 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Counselling Progress',
-          style: TextStyle(
+        title: Text(
+          _t('Counselling Progress', 'උපදේශන ප්‍රගතිය', 'ஆலோசனை முன்னேற்றம்'),
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
             fontSize: 17,
@@ -170,7 +422,11 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Download report',
+            tooltip: _t(
+              'Download report',
+              'වාර්තාව බාගන්න',
+              'அறிக்கையை பதிவிறக்கு',
+            ),
             onPressed: _loading ? null : _downloadReport,
             icon: const Icon(Icons.download_rounded, color: Colors.white),
           ),
@@ -210,20 +466,36 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
     final completed = (_stats['completed'] as int?) ?? 0;
     String message;
     if (completed == 0) {
-      message = 'Your counselling journey starts here!';
+      message = _t(
+        'Your counselling journey starts here!',
+        'ඔබගේ උපදේශන ගමන මෙතැනින් ආරම්භ වේ!',
+        'உங்கள் ஆலோசனை பயணம் இங்கே தொடங்குகிறது!',
+      );
     } else if (completed < 3) {
-      message = 'Great start! Keep going on your wellness journey.';
+      message = _t(
+        'Great start! Keep going on your wellness journey.',
+        'හොඳ ආරම්භයක්! ඔබගේ සුවතා ගමන දිගටම ගෙනයන්න.',
+        'சிறந்த தொடக்கம்! உங்கள் நலப்பயணத்தை தொடருங்கள்.',
+      );
     } else if (completed < 7) {
-      message = 'You\'re making steady progress. Keep it up!';
+      message = _t(
+        'You\'re making steady progress. Keep it up!',
+        'ඔබ ස්ථාවර ප්‍රගතියක් දක්වයි. දිගටම කරගෙන යන්න!',
+        'நீங்கள் நிலையான முன்னேற்றம் காண்கிறீர்கள். தொடருங்கள்!',
+      );
     } else {
-      message = 'Remarkable commitment to your mental wellbeing!';
+      message = _t(
+        'Remarkable commitment to your mental wellbeing!',
+        'ඔබගේ මානසික සුවතාවයට විශිෂ්ට කැපවීමක්!',
+        'உங்கள் மனநலத்திற்கு சிறப்பான அர்ப்பணிப்பு!',
+      );
     }
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [_navy, _midBlue],
+          colors: [Color(0xFF0FA3B1), Color(0xFF4D9078), Color(0xFF2C7FB8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -239,7 +511,7 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
                   '$completed Session${completed != 1 ? 's' : ''} Completed',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -257,17 +529,18 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
           ),
           const SizedBox(width: 16),
           Container(
-            width: 60,
-            height: 60,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Center(
-              child: Text(
-                completed > 0 ? '🌟' : '🌱',
-                style: const TextStyle(fontSize: 28),
-              ),
+            child: Icon(
+              completed > 0
+                  ? Icons.emoji_events_rounded
+                  : Icons.trending_up_rounded,
+              color: Colors.white,
+              size: 26,
             ),
           ),
         ],
@@ -282,13 +555,12 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
     final upcoming = (_stats['upcoming'] as int?) ?? 0;
     final cancelled = (_stats['cancelled'] as int?) ?? 0;
     final totalSpent = (_stats['totalSpent'] as double?) ?? 0;
-    final avgRating = (_stats['avgRating'] as double?) ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Your Statistics',
+        Text(
+          _t('Your Statistics', 'ඔබගේ සංඛ්‍යාලේඛන', 'உங்கள் புள்ளிவிவரங்கள்'),
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
@@ -299,14 +571,14 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
         Row(
           children: [
             _StatCard(
-              label: 'Total Sessions',
+              label: _t('Total Sessions', 'මුළු සැසි', 'மொத்த அமர்வுகள்'),
               value: '$total',
               icon: Icons.calendar_month_rounded,
               color: _navy,
             ),
             const SizedBox(width: 12),
             _StatCard(
-              label: 'Completed',
+              label: _t('Completed', 'සම්පූර්ණ කළ', 'முடிந்தது'),
               value: '$completed',
               icon: Icons.check_circle_rounded,
               color: _teal,
@@ -317,17 +589,17 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
         Row(
           children: [
             _StatCard(
-              label: 'Upcoming',
+              label: _t('Upcoming', 'එන්න ඇති', 'வரவிருக்கும்'),
               value: '$upcoming',
               icon: Icons.event_rounded,
               color: const Color(0xFF1976D2),
             ),
             const SizedBox(width: 12),
             _StatCard(
-              label: 'Avg Rating',
-              value: avgRating > 0 ? avgRating.toStringAsFixed(1) : '—',
-              icon: Icons.star_rounded,
-              color: const Color(0xFFFFB300),
+              label: _t('Cancelled', 'අවලංගු කළ', 'ரத்து செய்யப்பட்டது'),
+              value: '$cancelled',
+              icon: Icons.cancel_rounded,
+              color: const Color(0xFFE53935),
             ),
           ],
         ),
@@ -346,48 +618,65 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
             ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: _teal.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: _teal,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Invested in Wellbeing',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _teal.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      Text(
-                        'LKR ${totalSpent.toInt()}',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: _navy,
-                        ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: _teal,
+                        size: 20,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 12),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _t(
+                              'Invested in Wellbeing',
+                              'සුවතාවයට ආයෝජනය',
+                              'நலனில் முதலீடு',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'LKR ${totalSpent.toInt()}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: _navy,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               if (cancelled > 0)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      'Cancelled',
+                    Text(
+                      _t('Cancelled', 'අවලංගු කළ', 'ரத்து செய்யப்பட்டது'),
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                     Text(
@@ -429,8 +718,8 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Session Journey',
+          Text(
+            _t('Session Journey', 'සැසි ගමන', 'அமர்வு பயணம்'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -471,8 +760,8 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Session Ratings',
+          Text(
+            _t('Session Ratings', 'සැසි ඇගයීම්', 'அமர்வு மதிப்பீடுகள்'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -483,7 +772,10 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
           // Simple bar chart
           ...rated.map((s) {
             final rating = (s['rating'] as num?)?.toInt() ?? 0;
-            final name = (s['counselorName'] as String?) ?? 'Counselor';
+            final name = localizePersonName(
+              context,
+              (s['counselorName'] as String?) ?? 'Counselor',
+            );
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
@@ -538,7 +830,9 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
       final sp =
           (s['counselorSpecialisation'] as String?) ??
           (s['counselorSpecialization'] as String?);
-      if (sp != null && sp.isNotEmpty) specs.add(sp);
+      if (sp != null && sp.isNotEmpty) {
+        specs.add(localizeCounselorSpecialization(context, sp));
+      }
     }
 
     final completed = (_stats['completed'] as int?) ?? 0;
@@ -566,8 +860,8 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
             children: [
               const Icon(Icons.psychology_rounded, color: _teal, size: 20),
               const SizedBox(width: 8),
-              const Text(
-                'Insights',
+              Text(
+                _t('Insights', 'දැනුම්', 'நுண்ணறிவுகள்'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -579,19 +873,33 @@ class _CounsellingProgressScreenState extends State<CounsellingProgressScreen> {
           const SizedBox(height: 14),
           _InsightTile(
             icon: Icons.pie_chart_rounded,
-            label: 'Completion Rate',
+            label: _t(
+              'Completion Rate',
+              'සම්පූර්ණතා අනුපාතය',
+              'நிறைவு விகிதம்',
+            ),
             value: '$completionRate%',
           ),
           if (specs.isNotEmpty)
             _InsightTile(
               icon: Icons.category_rounded,
-              label: 'Topics Explored',
+              label: _t(
+                'Topics Explored',
+                'සාකච්ඡා කළ මාතෘකා',
+                'ஆராய்ந்த தலைப்புகள்',
+              ),
               value: specs.join(', '),
             ),
           _InsightTile(
             icon: Icons.favorite_rounded,
-            label: 'Wellbeing Commitment',
-            value: total > 0 ? 'Active' : 'Getting started',
+            label: _t(
+              'Wellbeing Commitment',
+              'සුවතාවයට කැපවීම',
+              'நலன் பற்றிய அர்ப்பணிப்பு',
+            ),
+            value: total > 0
+                ? _t('Active', 'සක්‍රීය', 'செயலில்')
+                : _t('Getting started', 'ආරම්භ වෙමින්', 'தொடங்குகிறது'),
           ),
         ],
       ),
@@ -672,11 +980,16 @@ class _TimelineItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = (session['status'] as String?) ?? 'confirmed';
-    final name = (session['counselorName'] as String?) ?? 'Counselor';
-    final spec =
-        (session['counselorSpecialisation'] as String?) ??
-        (session['counselorSpecialization'] as String?) ??
-        '';
+    final name = localizePersonName(
+      context,
+      (session['counselorName'] as String?) ?? 'Counselor',
+    );
+    final spec = localizeCounselorSpecialization(
+      context,
+      (session['counselorSpecialisation'] as String?) ??
+          (session['counselorSpecialization'] as String?) ??
+          '',
+    );
     final time = (session['sessionTime'] as String?) ?? '';
     final raw = session['sessionDate'];
     DateTime date;

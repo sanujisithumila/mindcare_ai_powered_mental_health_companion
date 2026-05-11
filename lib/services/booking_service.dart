@@ -96,6 +96,28 @@ class BookingService {
     return '';
   }
 
+  String _normalizeCounselorName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return 'Counselor';
+    return trimmed.replaceFirst(RegExp(r'^Dr\.?\s+', caseSensitive: false), '');
+  }
+
+  int _resolveConsultationFee(
+    Map<String, dynamic> counselorData,
+    Therapist therapist,
+  ) {
+    final dynamic value =
+        counselorData['consultationFee'] ?? therapist.consultationFee;
+    if (value is num) {
+      return value.round();
+    }
+    if (value is String) {
+      final parsed = double.tryParse(value.trim());
+      if (parsed != null) return parsed.round();
+    }
+    return _defaultSessionFeeLkr;
+  }
+
   // ── Confirm booking after successful payment ──────────────────────────────
 
   /// Writes the confirmed booking to Firestore using the pre-generated ref.
@@ -147,6 +169,27 @@ class BookingService {
       );
     }
 
+    final existingCounselorBooking = await _db
+        .collection('bookings')
+        .where('userId', isEqualTo: user.uid)
+        .where('counselorId', isEqualTo: therapist.id)
+        .where('sessionDate', isEqualTo: Timestamp.fromDate(normalizedDate))
+        .limit(5)
+        .get();
+
+    final alreadyBookedSameCounselorToday = existingCounselorBooking.docs.any((
+      d,
+    ) {
+      final status = (d.data()['status'] as String?) ?? '';
+      return status != 'cancelled';
+    });
+
+    if (alreadyBookedSameCounselorToday) {
+      throw Exception(
+        'You can only book this counselor once per day. Please choose another counselor or date.',
+      );
+    }
+
     final counselorRef = await _resolveCounselorRef(therapist.id);
     final counselorSnap = await counselorRef.get();
     final counselorData = counselorSnap.data() ?? <String, dynamic>{};
@@ -155,6 +198,12 @@ class BookingService {
       counselorData['fullName'],
       counselorData['name'],
       therapist.name,
+    ]);
+    final counselorNameForDisplay = _normalizeCounselorName(counselorName);
+    final counselorEmail = _pickFirstNonEmpty([
+      counselorData['email'],
+      counselorData['mail'],
+      counselorData['calendarId'],
     ]);
     final counselorImageUrl = _pickFirstNonEmpty([
       counselorData['imageUrl'],
@@ -172,12 +221,46 @@ class BookingService {
       counselorData['specialization'],
       therapist.specialization,
     ]);
+    final counselorPhone = _pickFirstNonEmpty([
+      counselorData['phone'],
+      counselorData['phoneNumber'],
+      counselorData['contactNumber'],
+      counselorData['mobile'],
+    ]);
 
     final username = _pickFirstNonEmpty([
       user.displayName,
       user.email?.split('@').first,
       'User',
     ]);
+
+    String userEmail = _pickFirstNonEmpty([user.email]);
+    if (userEmail.isEmpty) {
+      final userDoc = await _db.collection('users').doc(user.uid).get();
+      final userData = userDoc.data() ?? <String, dynamic>{};
+      userEmail = _pickFirstNonEmpty([
+        userData['userEmail'],
+        userData['email'],
+        userData['mail'],
+      ]);
+    }
+
+    // Ensure we store the user's full name on the booking for easier reporting.
+    String userFullName = user.displayName ?? '';
+    if (userFullName.isEmpty) {
+      try {
+        final userDoc = await _db.collection('users').doc(user.uid).get();
+        final userData = userDoc.data() ?? <String, dynamic>{};
+        userFullName = _pickFirstNonEmpty([
+          userData['fullName'],
+          userData['name'],
+        ]);
+      } catch (_) {
+        userFullName = '';
+      }
+    }
+
+    final sessionFee = _resolveConsultationFee(counselorData, therapist);
 
     await ref.set({
       'bookedAt': FieldValue.serverTimestamp(),
@@ -187,9 +270,10 @@ class BookingService {
       'counselorImageUrl': counselorImageUrl,
       'counselorLicense': counselorLicense,
       'counselorSpecialisation': counselorSpecialisation,
+      'counselorPhone': counselorPhone,
       'createdAt': FieldValue.serverTimestamp(),
       'currency': 'LKR',
-      'fee': _defaultSessionFeeLkr,
+      'fee': sessionFee,
       'jitsiRoomId': jitsiRoomId,
       'paymentId': paymentId,
       'paymentStatus': paymentStatus,
@@ -207,11 +291,20 @@ class BookingService {
       'updatedAt': FieldValue.serverTimestamp(),
       'userId': user.uid,
       'username': username,
-      'userEmail': user.email ?? '',
+      'userFullName': userFullName,
+      'userEmail': userEmail,
       'userPhotoUrl': user.photoURL ?? '',
+      'counselorEmail': counselorEmail,
     });
 
     try {
+      await _notificationService.showLocalNotification(
+        title: 'Session booked',
+        body: 'Your session is booked with Dr. $counselorNameForDisplay.',
+        payload: '/profile',
+        type: 'booking_confirmation',
+      );
+
       await _notificationService.scheduleSessionReminder(
         bookingId: ref.id,
         counselorName: counselorName,
@@ -250,6 +343,33 @@ class BookingService {
     return conflict.docs.isNotEmpty;
   }
 
+  Future<bool> hasUserCounselorBookingOnDate({
+    required String counselorId,
+    required DateTime sessionDate,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    final normalizedDate = DateTime(
+      sessionDate.year,
+      sessionDate.month,
+      sessionDate.day,
+    );
+
+    final snap = await _db
+        .collection('bookings')
+        .where('userId', isEqualTo: user.uid)
+        .where('counselorId', isEqualTo: counselorId)
+        .where('sessionDate', isEqualTo: Timestamp.fromDate(normalizedDate))
+        .limit(5)
+        .get();
+
+    return snap.docs.any((d) {
+      final status = (d.data()['status'] as String?) ?? '';
+      return status != 'cancelled';
+    });
+  }
+
   @visibleForTesting
   static bool slotConflictExists({
     required Set<String> bookedSlots,
@@ -279,16 +399,74 @@ class BookingService {
   Future<List<Map<String, dynamic>>> getProgressNotesForBooking({
     required String bookingId,
   }) async {
-    final snap = await _db
-        .collection('bookings')
-        .doc(bookingId)
-        .collection('progressNotes')
-        .orderBy('createdAt', descending: true)
-        .get();
+    // First collect notes from progressNotes subcollection
+    final results = <Map<String, dynamic>>[];
+    try {
+      final snap = await _db
+          .collection('bookings')
+          .doc(bookingId)
+          .collection('progressNotes')
+          .orderBy('createdAt', descending: true)
+          .get();
 
-    return snap.docs
-        .map((d) => {'id': d.id, ...d.data()})
-        .toList(growable: false);
+      results.addAll(snap.docs.map((d) => {'id': d.id, ...d.data()}));
+    } catch (_) {}
+
+    // Also fetch from centralized session_notes collection by booking id.
+    try {
+      final sessionNotesSnap = await _db
+          .collection('session_notes')
+          .where('bookingId', isEqualTo: bookingId)
+          .get();
+
+      results.addAll(
+        sessionNotesSnap.docs.map((d) {
+          final data = d.data();
+          return {
+            'id': d.id,
+            'note': (data['notes'] ?? data['note'] ?? '').toString(),
+            'createdAt':
+                data['createdAt'] ?? data['updatedAt'] ?? Timestamp.now(),
+            ...data,
+          };
+        }),
+      );
+    } catch (_) {}
+
+    // Also include legacy/session_notes field on the booking doc if present
+    try {
+      final doc = await _db.collection('bookings').doc(bookingId).get();
+      if (doc.exists) {
+        final data = doc.data() ?? <String, dynamic>{};
+        final sessionNotes = data['session_notes'];
+        if (sessionNotes is String && sessionNotes.trim().isNotEmpty) {
+          results.insert(0, {
+            'id': 'session_notes_field',
+            'note': sessionNotes,
+            'createdAt':
+                data['updatedAt'] ?? data['createdAt'] ?? Timestamp.now(),
+          });
+        }
+      }
+    } catch (_) {}
+
+    results.sort((a, b) {
+      final aTs = a['createdAt'];
+      final bTs = b['createdAt'];
+      final aDate = aTs is Timestamp
+          ? aTs.toDate()
+          : aTs is DateTime
+          ? aTs
+          : DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = bTs is Timestamp
+          ? bTs.toDate()
+          : bTs is DateTime
+          ? bTs
+          : DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+
+    return results;
   }
 
   /// Ensures a booking has a Jitsi room id and returns it.
@@ -406,8 +584,9 @@ class BookingService {
         .collection('bookings')
         .where('userId', isEqualTo: user.uid)
         .snapshots()
-        .map((snap) {
+        .asyncMap((snap) async {
           final docs = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+          await _attachConsultationFees(docs);
           docs.sort((a, b) {
             final aDate = _tsToDate(a['sessionDate']);
             final bDate = _tsToDate(b['sessionDate']);
@@ -417,10 +596,72 @@ class BookingService {
         });
   }
 
+  Future<void> _attachConsultationFees(List<Map<String, dynamic>> docs) async {
+    final counselorIds = docs
+        .map((d) => (d['counselorId'] as String?)?.trim() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    if (counselorIds.isEmpty) return;
+
+    final feeMap = <String, int>{};
+    await Future.wait(
+      counselorIds.map((counselorId) async {
+        try {
+          final counselorRef = await _resolveCounselorRef(counselorId);
+          final snap = await counselorRef.get();
+          final data = snap.data() ?? const <String, dynamic>{};
+          final feeRaw = data['consultationFee'];
+          final fee = _coerceFeeValue(feeRaw);
+          if (fee != null && fee > 0) {
+            feeMap[counselorId] = fee;
+          }
+        } catch (_) {
+          // Keep stream resilient for partial counselor lookup failures.
+        }
+      }),
+    );
+
+    for (final booking in docs) {
+      final fee = _coerceFeeValue(booking['fee']);
+      if (fee != null && fee > 0) continue;
+      final counselorId = (booking['counselorId'] as String?)?.trim() ?? '';
+      final counselorFee = feeMap[counselorId];
+      if (counselorFee != null) {
+        booking['fee'] = counselorFee;
+      }
+    }
+  }
+
+  int? _coerceFeeValue(dynamic raw) {
+    if (raw is num) return raw.round();
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed != null) return parsed.round();
+    }
+    return null;
+  }
+
   DateTime _tsToDate(dynamic v) {
     if (v is Timestamp) return v.toDate();
     if (v is DateTime) return v;
     return DateTime(2000);
+  }
+
+  DateTime _sessionDateTimeFromBooking(dynamic dateRaw, String sessionTime) {
+    final baseDate = _tsToDate(dateRaw);
+    try {
+      final parsed = DateFormat('hh:mm a').parse(sessionTime);
+      return DateTime(
+        baseDate.year,
+        baseDate.month,
+        baseDate.day,
+        parsed.hour,
+        parsed.minute,
+      );
+    } catch (_) {
+      return baseDate;
+    }
   }
 
   // ── Cancel booking ────────────────────────────────────────────────────────
@@ -429,6 +670,113 @@ class BookingService {
       'status': 'cancelled',
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> rescheduleCancelledBooking({
+    required String bookingId,
+    required DateTime sessionDate,
+    required String sessionTime,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('User not signed in');
+
+    final bookingRef = _db.collection('bookings').doc(bookingId);
+    final bookingSnap = await bookingRef.get();
+    if (!bookingSnap.exists) throw Exception('Booking not found');
+
+    final data = bookingSnap.data() ?? <String, dynamic>{};
+    if ((data['userId'] as String?) != user.uid) {
+      throw Exception('Unauthorized booking access');
+    }
+
+    final currentStatus = (data['status'] as String?) ?? '';
+    if (currentStatus != 'cancelled') {
+      throw Exception('Only cancelled sessions can be rescheduled.');
+    }
+
+    final counselorId = (data['counselorId'] as String?) ?? '';
+    if (counselorId.isEmpty) {
+      throw Exception('Counselor details missing for this booking.');
+    }
+
+    final normalizedDate = DateTime(
+      sessionDate.year,
+      sessionDate.month,
+      sessionDate.day,
+    );
+
+    DateTime selectedDateTime;
+    try {
+      final parsed = DateFormat('hh:mm a').parse(sessionTime);
+      selectedDateTime = DateTime(
+        normalizedDate.year,
+        normalizedDate.month,
+        normalizedDate.day,
+        parsed.hour,
+        parsed.minute,
+      );
+    } catch (_) {
+      throw Exception('Invalid session time format.');
+    }
+
+    if (!selectedDateTime.isAfter(DateTime.now())) {
+      throw Exception('Please choose a future date and time.');
+    }
+
+    final counselorConflict = await _db
+        .collection('bookings')
+        .where('counselorId', isEqualTo: counselorId)
+        .where('sessionDate', isEqualTo: Timestamp.fromDate(normalizedDate))
+        .where('sessionTime', isEqualTo: sessionTime)
+        .where('status', isEqualTo: 'confirmed')
+        .limit(3)
+        .get();
+
+    if (counselorConflict.docs.any((d) => d.id != bookingId)) {
+      throw Exception(
+        'This time slot has already been booked. Please choose another slot.',
+      );
+    }
+
+    final userConflict = await _db
+        .collection('bookings')
+        .where('userId', isEqualTo: user.uid)
+        .where('sessionDate', isEqualTo: Timestamp.fromDate(normalizedDate))
+        .where('sessionTime', isEqualTo: sessionTime)
+        .where('status', isEqualTo: 'confirmed')
+        .limit(3)
+        .get();
+
+    if (userConflict.docs.any((d) => d.id != bookingId)) {
+      throw Exception(
+        'You already have another session at this time. Please pick a different time.',
+      );
+    }
+
+    await bookingRef.update({
+      'status': 'confirmed',
+      'sessionDate': Timestamp.fromDate(normalizedDate),
+      'sessionTime': sessionTime,
+      'slotId': buildSlotId(
+        counselorId: counselorId,
+        sessionDate: normalizedDate,
+        sessionTime: sessionTime,
+      ),
+      'rescheduledAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    try {
+      final counselorName = (data['counselorName'] as String?) ?? 'Counselor';
+      await _notificationService.scheduleSessionReminder(
+        bookingId: bookingId,
+        counselorName: counselorName,
+        sessionDate: normalizedDate,
+        sessionTime: sessionTime,
+      );
+    } catch (_) {
+      // Keep reschedule flow resilient even if reminder scheduling fails.
+    }
   }
 
   // ── Mark session completed ────────────────────────────────────────────────
@@ -452,8 +800,20 @@ class BookingService {
 
     final docs = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
     final totalSessions = docs.length;
+    final now = DateTime.now();
     final completed = docs.where((d) => d['status'] == 'completed').length;
-    final upcoming = docs.where((d) => d['status'] == 'confirmed').length;
+    // Consider 'confirmed' only if session end is in the future
+    int upcoming = 0;
+    for (final d in docs) {
+      final status = (d['status'] as String?) ?? '';
+      if (status == 'confirmed') {
+        final sessionEnd = _sessionDateTimeFromBooking(
+          d['sessionDate'],
+          (d['sessionTime'] as String?) ?? '',
+        ).add(const Duration(minutes: 15));
+        if (sessionEnd.isAfter(now)) upcoming++;
+      }
+    }
     final cancelled = docs.where((d) => d['status'] == 'cancelled').length;
     final totalSpent = docs.fold<double>(
       0,

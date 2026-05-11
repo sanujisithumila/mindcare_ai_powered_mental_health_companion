@@ -1,8 +1,14 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import '../../providers/user_provider.dart';
 import '../../services/journal_service.dart';
 import '../../services/mood_service.dart';
+import '../../utils/localized_entities.dart';
 
 class ProfileInfoCard extends StatefulWidget {
   final Color primaryBlue;
@@ -19,7 +25,6 @@ class ProfileInfoCard extends StatefulWidget {
 }
 
 class _ProfileInfoCardState extends State<ProfileInfoCard> {
-  // â”€â”€ Inline-edit state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   bool _editingName = false;
   bool _editingPhone = false;
   bool _isSaving = false;
@@ -27,10 +32,11 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
 
-  // â”€â”€ Stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   int _journalStreak = 0;
   double _avgMood = 0;
+  int _completedSessions = 0;
   bool _statsLoaded = false;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _journalSub;
 
   @override
   void initState() {
@@ -38,19 +44,46 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
     _nameCtrl = TextEditingController();
     _phoneCtrl = TextEditingController();
     _loadStats();
+    _startJournalListener();
   }
 
   @override
   void dispose() {
+    _journalSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
   }
 
-  // â”€â”€ Load journal streak + avg mood â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Future<void> _loadStats() async {
     final journalStats = await JournalService().getJournalStats();
-    final weeklyMoods = await MoodService().getWeeklyMoods();
+    final allMoods = await MoodService().getAllMoods();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    int completedSessions = 0;
+    if (uid != null) {
+      final bookings = await FirebaseFirestore.instance
+          .collection('bookings')
+          .where('userId', isEqualTo: uid)
+          .get();
+      completedSessions = bookings.docs.length;
+    }
+
+    final now = DateTime.now();
+    final normalizedNow = DateTime(now.year, now.month, now.day);
+    final startOfWeek = normalizedNow.subtract(
+      Duration(days: normalizedNow.weekday - 1),
+    );
+    final endOfWeek = startOfWeek.add(const Duration(days: 7));
+
+    final weeklyMoods = allMoods.where((m) {
+      final day = DateTime(
+        m.timestamp.year,
+        m.timestamp.month,
+        m.timestamp.day,
+      );
+      return !day.isBefore(startOfWeek) && day.isBefore(endOfWeek);
+    }).toList();
 
     double avg = 0;
     if (weeklyMoods.isNotEmpty) {
@@ -63,12 +96,26 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
       setState(() {
         _journalStreak = (journalStats['streak'] as int?) ?? 0;
         _avgMood = double.parse(avg.toStringAsFixed(1));
+        _completedSessions = completedSessions;
         _statsLoaded = true;
       });
     }
   }
 
-  // â”€â”€ Save handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  void _startJournalListener() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    _journalSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('journal_entries')
+        .snapshots()
+        .listen((_) {
+          // Refresh stats when journals change
+          _loadStats();
+        });
+  }
+
   Future<void> _saveField(BuildContext context, String field) async {
     final newValue = field == 'Full Name'
         ? _nameCtrl.text.trim()
@@ -126,7 +173,7 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            '$field updated!',
+            '$field Updated',
             style: TextStyle(color: widget.primaryBlue),
           ),
           backgroundColor: const Color(0xFFE0F7FA),
@@ -135,9 +182,9 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
     }
   }
 
-  // â”€â”€ Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Consumer<UserProvider>(
       builder: (context, userProvider, _) {
         final user = userProvider.user;
@@ -171,7 +218,7 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Profile Info',
+                    l.profileInfo,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: widget.primaryBlue,
@@ -180,11 +227,14 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
                   ),
                   const SizedBox(height: 15),
 
-                  // â”€â”€ Full Name â”€â”€
                   _buildInlineField(
                     context: context,
-                    label: 'Full Name',
+                    label: l.fullName,
                     controller: _nameCtrl,
+                    displayValue: localizePersonName(
+                      context,
+                      user?.fullName ?? 'Guest User',
+                    ),
                     isEditing: _editingName,
                     onEditTap: () =>
                         setState(() => _editingName = !_editingName),
@@ -197,10 +247,9 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
 
                   const SizedBox(height: 12),
 
-                  // â”€â”€ Phone â”€â”€
                   _buildInlineField(
                     context: context,
-                    label: 'Phone Number',
+                    label: l.phoneNumber,
                     controller: _phoneCtrl,
                     isEditing: _editingPhone,
                     onEditTap: () =>
@@ -215,14 +264,16 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
 
                   const Divider(height: 30),
 
-                  // â”€â”€ Stats row â”€â”€
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _statBox('12', 'Sessions'),
                       _statBox(
-                        _statsLoaded ? '$_journalStreak' : '”',
-                        'Journal Streak',
+                        _statsLoaded ? '$_completedSessions' : '-',
+                        l.sessionsLabel,
+                      ),
+                      _statBox(
+                        _statsLoaded ? '$_journalStreak' : '-',
+                        l.journalStreakLabel,
                       ),
                       _statBox(
                         _statsLoaded
@@ -230,7 +281,7 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
                                   ? '—' // Corrected dash
                                   : _avgMood.toStringAsFixed(1))
                             : '—', // Corrected dash
-                        'Avg Mood',
+                        l.avgMood,
                       ),
                     ],
                   ),
@@ -243,11 +294,11 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
     );
   }
 
-  // â”€â”€ Inline-editable field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   Widget _buildInlineField({
     required BuildContext context,
     required String label,
     required TextEditingController controller,
+    String? displayValue,
     required bool isEditing,
     required VoidCallback onEditTap,
     required VoidCallback onSave,
@@ -342,7 +393,7 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        controller.text,
+                        displayValue ?? controller.text,
                         style: const TextStyle(
                           color: Colors.grey,
                           fontSize: 15,
@@ -362,23 +413,39 @@ class _ProfileInfoCardState extends State<ProfileInfoCard> {
   }
 
   Widget _statBox(String value, String label) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            color: widget.primaryBlue,
+    final lang = Localizations.localeOf(context).languageCode;
+    return SizedBox(
+      width: 92,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 24,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: lang == 'en' ? 18 : 16,
+                  color: widget.primaryBlue,
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.grey, fontSize: 12),
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.grey,
+              fontSize: lang == 'en' ? 12 : 10.5,
+              height: 1.1,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -31,20 +31,32 @@ class BookingConfirmationScreen extends StatelessWidget {
     return name.isEmpty ? 'Counselor' : name;
   }
 
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   @override
   Widget build(BuildContext context) {
     final sessionStart = _sessionStartDateTime(selectedDate, selectedTime);
     final joinOpensAt = sessionStart.subtract(const Duration(minutes: 30));
-    final joinClosesAt = sessionStart.add(const Duration(minutes: 90));
+    final joinClosesAt = sessionStart.add(const Duration(minutes: 15));
     final now = DateTime.now();
     final canJoinNow = now.isAfter(joinOpensAt) && now.isBefore(joinClosesAt);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFFFFCF5),
       appBar: AppBar(
-        title: const Text(
-          'Booking Confirmed',
-          style: TextStyle(
+        title: Text(
+          _t(
+            context,
+            'Booking Confirmed',
+            'වෙන්කරවා ගැනීම තහවුරුයි',
+            'முன்பதிவு உறுதி செய்யப்பட்டது',
+          ),
+          style: const TextStyle(
             color: _navy,
             fontWeight: FontWeight.w600,
             fontSize: 17,
@@ -66,50 +78,76 @@ class BookingConfirmationScreen extends StatelessWidget {
                   _SuccessBanner(therapistName: _counselorName),
                   const SizedBox(height: 16),
                   _SectionCard(
-                    title: 'Appointment Details',
+                    title: _t(
+                      context,
+                      'Appointment Details',
+                      'හමුවීම් විස්තර',
+                      'அப்பாயிண்ட்‌மேண்ட் விவரங்கள்',
+                    ),
                     child: Column(
                       children: [
                         _DetailRow(
                           icon: Icons.person_outline_rounded,
-                          label: 'Counselor',
+                          label: _t(context, 'Counselor', 'උපදේශක', 'ஆலோசகர்'),
                           value: _counselorName,
                         ),
                         const _Divider(),
                         _DetailRow(
                           icon: Icons.psychology_outlined,
-                          label: 'Specialization',
+                          label: _t(
+                            context,
+                            'Specialization',
+                            'විශේෂත්වය',
+                            'சிறப்பு துறை',
+                          ),
                           value: therapist.specialization,
                         ),
                         const _Divider(),
                         _DetailRow(
                           icon: Icons.calendar_today_rounded,
-                          label: 'Date',
+                          label: _t(context, 'Date', 'දිනය', 'தேதி'),
                           value: _formatDate(selectedDate),
                         ),
                         const _Divider(),
                         _DetailRow(
                           icon: Icons.access_time_rounded,
-                          label: 'Time',
+                          label: _t(context, 'Time', 'වේලාව', 'நேரம்'),
                           value: selectedTime,
                         ),
                         const _Divider(),
                         _DetailRow(
-                          icon: Icons.attach_money_rounded,
-                          label: 'Fee',
-                          value: 'Rs. 4000',
+                          icon: Icons.payments_outlined,
+                          label: _t(context, 'Fee', 'ගාස්තුව', 'கட்டணம்'),
+                          value:
+                              'LKR ${therapist.consultationFee.toStringAsFixed(2)}',
                         ),
                         const _Divider(),
                         _DetailRow(
                           icon: Icons.video_call_rounded,
-                          label: 'Session Type',
-                          value: 'Jitsi Meet Video Call',
+                          label: _t(
+                            context,
+                            'Session Type',
+                            'සැසි වර්ගය',
+                            'அமர்வு வகை',
+                          ),
+                          value: _t(
+                            context,
+                            'Jitsi Meet Video Call',
+                            'Jitsi Meet වීඩියෝ ඇමතුම',
+                            'Jitsi Meet வீடியோ அழைப்பு',
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
                   _SectionCard(
-                    title: 'Video Session',
+                    title: _t(
+                      context,
+                      'Video Session',
+                      'වීඩියෝ සැසිය',
+                      'வீடியோ அமர்வு',
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -138,8 +176,13 @@ class BookingConfirmationScreen extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Jitsi Meet',
+                                    Text(
+                                      _t(
+                                        context,
+                                        'Jitsi Meet',
+                                        'Jitsi Meet',
+                                        'Jitsi Meet',
+                                      ),
                                       style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         color: _navy,
@@ -149,8 +192,13 @@ class BookingConfirmationScreen extends StatelessWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       jitsiRoomId.isNotEmpty
-                                          ? 'Room: $jitsiRoomId'
-                                          : 'Session room will be ready at the scheduled time',
+                                          ? '${_t(context, 'Room', 'කාමරය', 'அறை')}: $jitsiRoomId'
+                                          : _t(
+                                              context,
+                                              'Session room will be ready at the scheduled time',
+                                              'සැසි කාමරය නියමිත වේලාවේදී සූදානම් වේ',
+                                              'அமர்வு அறை திட்டமிட்ட நேரத்தில் தயாராகும்',
+                                            ),
                                       style: TextStyle(
                                         color: jitsiRoomId.isNotEmpty
                                             ? _teal
@@ -186,8 +234,13 @@ class BookingConfirmationScreen extends StatelessWidget {
                               ),
                               label: Text(
                                 canJoinNow
-                                    ? 'Join Session Now'
-                                    : 'Join opens at ${DateFormat('hh:mm a').format(joinOpensAt)}',
+                                    ? _t(
+                                        context,
+                                        'Join Session Now',
+                                        'දැන් සැසියට එක්වන්න',
+                                        'இப்போது அமர்வில் சேரவும்',
+                                      )
+                                    : '${_t(context, 'Join opens at', 'එක්වීම විවෘත වන්නේ', 'சேர்வு திறக்கும் நேரம்')} ${DateFormat('hh:mm a').format(joinOpensAt)}',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w600,
@@ -209,8 +262,13 @@ class BookingConfirmationScreen extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 10),
-                        const Text(
-                          'You can also join from "My Sessions" in your profile at the scheduled time.',
+                        Text(
+                          _t(
+                            context,
+                            'You can also join from "My Sessions" in your profile at the scheduled time.',
+                            'ඔබට නියමිත වේලාවේදී ඔබේ පැතිකඩේ "My Sessions" හරහාද එක්විය හැක.',
+                            'நீங்கள் திட்டமிட்ட நேரத்தில் உங்கள் சுயவிவரத்தின் "My Sessions" வழியாகவும் சேரலாம்.',
+                          ),
                           style: TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],
@@ -228,8 +286,12 @@ class BookingConfirmationScreen extends StatelessWidget {
                       minimumSize: const Size(double.infinity, 56),
                     ),
                     onPressed: () {
-                      context.read<NavController>().goTo(4);
-                      Navigator.popUntil(context, (r) => r.isFirst);
+                      context.read<NavController>().goToMySessionsSection();
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/main',
+                        (_) => false,
+                      );
                     },
                     child: const Text(
                       'Return to My Sessions',

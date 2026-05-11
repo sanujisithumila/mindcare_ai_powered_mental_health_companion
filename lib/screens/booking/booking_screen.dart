@@ -1,7 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import '../../models/therapist_model.dart';
+import 'booking_sessions_screen.dart';
 import 'therapist_detail_screen.dart';
 
 class BookingScreen extends StatefulWidget {
@@ -11,8 +12,7 @@ class BookingScreen extends StatefulWidget {
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
-class _BookingScreenState extends State<BookingScreen>
-    with SingleTickerProviderStateMixin {
+class _BookingScreenState extends State<BookingScreen> {
   static const Color _navy = Color(0xFF0E365E);
   static const Color _teal = Color(0xFF00BFA5);
   static const Color _lightCyan = Color(0xFFD9F7FF);
@@ -20,29 +20,20 @@ class _BookingScreenState extends State<BookingScreen>
   List<Therapist> _counselors = [];
   List<Therapist> _filtered = [];
   bool _loading = true;
-  bool _loadingFavorites = true;
   String _searchQuery = '';
   String _selectedSpec = 'All';
   final TextEditingController _searchCtrl = TextEditingController();
-  late final AnimationController _headerGlowCtrl;
-  Set<String> _favoriteCounselorIds = <String>{};
 
   List<String> _specs = ['All'];
 
   @override
   void initState() {
     super.initState();
-    _headerGlowCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
-    _loadFavorites();
     _loadCounselors();
   }
 
   @override
   void dispose() {
-    _headerGlowCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -74,73 +65,21 @@ class _BookingScreenState extends State<BookingScreen>
     }
   }
 
-  Future<void> _loadFavorites() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      if (!mounted) return;
-      setState(() {
-        _favoriteCounselorIds = <String>{};
-        _loadingFavorites = false;
-      });
-      return;
-    }
-
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      final data = doc.data() ?? <String, dynamic>{};
-      final raw = (data['favoriteCounselors'] as List?) ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _favoriteCounselorIds = raw.map((e) => e.toString()).toSet();
-        _loadingFavorites = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingFavorites = false);
-    }
-  }
-
-  Future<void> _toggleFavorite(String counselorId) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-
-    final isFavorite = _favoriteCounselorIds.contains(counselorId);
-    setState(() {
-      if (isFavorite) {
-        _favoriteCounselorIds.remove(counselorId);
-      } else {
-        _favoriteCounselorIds.add(counselorId);
-      }
-    });
-
-    try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'favoriteCounselors': isFavorite
-            ? FieldValue.arrayRemove([counselorId])
-            : FieldValue.arrayUnion([counselorId]),
-      }, SetOptions(merge: true));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (isFavorite) {
-          _favoriteCounselorIds.add(counselorId);
-        } else {
-          _favoriteCounselorIds.remove(counselorId);
-        }
-      });
-    }
-  }
-
   void _applyFilters() {
     setState(() {
       _filtered = _counselors.where((c) {
+        final displayName = _localizedCounselorName(c);
+        final displaySpec = _localizedCounselorSpecialization(c);
+        final displayDescription = _localizedCounselorDescription(c);
+        final displayLanguages = _localizedCounselorLanguages(c).join(' ');
         final matchesSearch =
             _searchQuery.isEmpty ||
-            c.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-            c.specialization.toLowerCase().contains(_searchQuery.toLowerCase());
+            displayName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+            displaySpec.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+            displayDescription
+                .toLowerCase()
+                .contains(_searchQuery.toLowerCase()) ||
+            displayLanguages.toLowerCase().contains(_searchQuery.toLowerCase());
         final matchesSpec =
             _selectedSpec == 'All' || c.specialization == _selectedSpec;
         return matchesSearch && matchesSpec;
@@ -148,165 +87,218 @@ class _BookingScreenState extends State<BookingScreen>
     });
   }
 
+  String _localizedCounselorName(Therapist counselor) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.nameSi.trim().isNotEmpty) {
+      return counselor.nameSi.trim();
+    }
+    if (lang == 'ta' && counselor.nameTa.trim().isNotEmpty) {
+      return counselor.nameTa.trim();
+    }
+    return counselor.name;
+  }
+
+  String _localizedCounselorSpecialization(Therapist counselor) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.specializationSi.trim().isNotEmpty) {
+      return counselor.specializationSi.trim();
+    }
+    if (lang == 'ta' && counselor.specializationTa.trim().isNotEmpty) {
+      return counselor.specializationTa.trim();
+    }
+    return counselor.specialization;
+  }
+
+  List<String> _localizedCounselorLanguages(Therapist counselor) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.languagesSi.isNotEmpty) {
+      return counselor.languagesSi;
+    }
+    if (lang == 'ta' && counselor.languagesTa.isNotEmpty) {
+      return counselor.languagesTa;
+    }
+    return counselor.languages;
+  }
+
+  String _localizedCounselorDescription(Therapist counselor) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.descriptionSi.trim().isNotEmpty) {
+      return counselor.descriptionSi.trim();
+    }
+    if (lang == 'ta' && counselor.descriptionTa.trim().isNotEmpty) {
+      return counselor.descriptionTa.trim();
+    }
+    return counselor.description;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
-      body: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          SliverAppBar(
-            pinned: true,
-            automaticallyImplyLeading: false,
-            backgroundColor: _navy,
-            expandedHeight: 118,
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.only(
-                left: 16,
-                bottom: 60,
-                right: 16,
+      backgroundColor: const Color(0xFFFFFCF5),
+      body: Column(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('assets/images/Booking.jpeg'),
+                fit: BoxFit.cover,
               ),
-              centerTitle: false,
-              title: const Text(
-                'Counselor Booking',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_navy, _teal],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: AnimatedBuilder(
-                  animation: _headerGlowCtrl,
-                  builder: (context, child) {
-                    final t = _headerGlowCtrl.value;
-                    return Stack(
-                      children: [
-                        Positioned(
-                          left: -20 + (24 * t),
-                          top: 6,
-                          child: _floatingBubble(74, Colors.white24),
-                        ),
-                        Positioned(
-                          right: 14,
-                          top: 14 + (10 * (1 - t)),
-                          child: _floatingBubble(46, Colors.white12),
-                        ),
-                        Positioned(
-                          right: 54,
-                          bottom: 10,
-                          child: _floatingBubble(34, Colors.white10),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(22),
+                bottomRight: Radius.circular(22),
               ),
             ),
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(52),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(22),
+                  bottomRight: Radius.circular(22),
                 ),
-                child: Container(
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (v) {
-                      _searchQuery = v;
-                      _applyFilters();
-                    },
-                    style: const TextStyle(color: _navy, fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: 'Search by counselor or specialization...',
-                      hintStyle: const TextStyle(
-                        color: Color(0xFF8090A0),
-                        fontSize: 13,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: _navy,
-                        size: 20,
-                      ),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.clear,
-                                color: Color(0xFF8090A0),
-                                size: 18,
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.30),
+                    Colors.black.withValues(alpha: 0.15),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l.counselorBookingTitle,
+                              textAlign: TextAlign.left,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
                               ),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                _searchQuery = '';
-                                _applyFilters();
-                              },
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const BookingSessionsScreen(),
+                                ),
+                              );
+                            },
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.2),
+                              ),
+                              child: const Icon(
+                                Icons.calendar_month_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (v) {
+                            _searchQuery = v;
+                            _applyFilters();
+                          },
+                          style: const TextStyle(color: _navy, fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: l.bookingSearchHint,
+                            hintStyle: const TextStyle(
+                              color: Color(0xFF8090A0),
+                              fontSize: 13,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: _navy,
+                              size: 20,
+                            ),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.clear,
+                                      color: Color(0xFF8090A0),
+                                      size: 18,
+                                    ),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      _searchQuery = '';
+                                      _applyFilters();
+                                    },
+                                  )
+                                : null,
+                            border: InputBorder.none,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-        ],
-        body: _loading
-            ? const Center(child: CircularProgressIndicator(color: _teal))
-            : RefreshIndicator(
-                onRefresh: _loadCounselors,
-                color: _teal,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                  children: [
-                    _buildSpecFilter(),
-                    const SizedBox(height: 12),
-
-                    Text(
-                      '${_filtered.length} counsellor${_filtered.length != 1 ? 's' : ''} found',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 10),
-
-                    if (_filtered.isEmpty)
-                      _buildEmptyState()
-                    else
-                      ...List.generate(
-                        _filtered.length,
-                        (i) => _CounselorCard(
-                          cardIndex: i,
-                          counselor: _filtered[i],
-                          isFavorite: _favoriteCounselorIds.contains(
-                            _filtered[i].id,
-                          ),
-                          favoriteDisabled: _loadingFavorites,
-                          onFavoriteToggle: () =>
-                              _toggleFavorite(_filtered[i].id),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => TherapistDetailScreen(
-                                therapist: _filtered[i],
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: _teal))
+                : RefreshIndicator(
+                    onRefresh: _loadCounselors,
+                    color: _teal,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                      children: [
+                        _buildSpecFilter(),
+                        const SizedBox(height: 12),
+                        Text(
+                          '${_filtered.length} ${l.counselorsFoundLabel}',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_filtered.isEmpty)
+                          _buildEmptyState()
+                        else
+                          ...List.generate(
+                            _filtered.length,
+                            (i) => _CounselorCard(
+                              cardIndex: i,
+                              counselor: _filtered[i],
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => TherapistDetailScreen(
+                                    therapist: _filtered[i],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -346,7 +338,7 @@ class _BookingScreenState extends State<BookingScreen>
                 ],
               ),
               child: Text(
-                spec,
+                _specLabel(spec),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -358,6 +350,26 @@ class _BookingScreenState extends State<BookingScreen>
         }).toList(),
       ),
     );
+  }
+
+  String _specLabel(String spec) {
+    if (spec == 'All') return AppLocalizations.of(context)!.all;
+    Therapist? match;
+    for (final counselor in _counselors) {
+      if (counselor.specialization == spec) {
+        match = counselor;
+        break;
+      }
+    }
+    if (match == null) return spec;
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && match.specializationSi.trim().isNotEmpty) {
+      return match.specializationSi.trim();
+    }
+    if (lang == 'ta' && match.specializationTa.trim().isNotEmpty) {
+      return match.specializationTa.trim();
+    }
+    return spec;
   }
 
   Widget _buildEmptyState() {
@@ -372,24 +384,16 @@ class _BookingScreenState extends State<BookingScreen>
           ),
           const SizedBox(height: 16),
           Text(
-            'No counsellors found',
+            AppLocalizations.of(context)!.noCounselorsFound,
             style: TextStyle(fontSize: 16, color: Colors.grey.shade500),
           ),
           const SizedBox(height: 8),
           Text(
-            'Try a different search or filter',
+            AppLocalizations.of(context)!.tryDifferentSearchOrFilter,
             style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _floatingBubble(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -397,17 +401,11 @@ class _BookingScreenState extends State<BookingScreen>
 class _CounselorCard extends StatelessWidget {
   final Therapist counselor;
   final VoidCallback onTap;
-  final VoidCallback onFavoriteToggle;
-  final bool isFavorite;
-  final bool favoriteDisabled;
   final int cardIndex;
 
   const _CounselorCard({
     required this.counselor,
     required this.onTap,
-    required this.onFavoriteToggle,
-    required this.isFavorite,
-    this.favoriteDisabled = false,
     required this.cardIndex,
   });
 
@@ -421,8 +419,50 @@ class _CounselorCard extends StatelessWidget {
   static const Color _navy = Color(0xFF0E365E);
   static const Color _teal = Color(0xFF00BFA5);
 
+  String _localizedCounselorName(BuildContext context, Therapist counselor) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.nameSi.trim().isNotEmpty) {
+      return counselor.nameSi.trim();
+    }
+    if (lang == 'ta' && counselor.nameTa.trim().isNotEmpty) {
+      return counselor.nameTa.trim();
+    }
+    return counselor.name;
+  }
+
+  String _localizedCounselorSpecialization(
+    BuildContext context,
+    Therapist counselor,
+  ) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.specializationSi.trim().isNotEmpty) {
+      return counselor.specializationSi.trim();
+    }
+    if (lang == 'ta' && counselor.specializationTa.trim().isNotEmpty) {
+      return counselor.specializationTa.trim();
+    }
+    return counselor.specialization;
+  }
+
+  List<String> _localizedCounselorLanguages(
+    BuildContext context,
+    Therapist counselor,
+  ) {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && counselor.languagesSi.isNotEmpty) {
+      return counselor.languagesSi;
+    }
+    if (lang == 'ta' && counselor.languagesTa.isNotEmpty) {
+      return counselor.languagesTa;
+    }
+    return counselor.languages;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final counselorName = _localizedCounselorName(context, counselor);
+    final counselorSpec = _localizedCounselorSpecialization(context, counselor);
     final palette = _palettes[cardIndex % _palettes.length];
     final cardTop = palette[0];
     final cardBottom = palette[1];
@@ -465,7 +505,7 @@ class _CounselorCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              counselor.name,
+                              counselorName,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -485,15 +525,15 @@ class _CounselorCard extends StatelessWidget {
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
+                                children: [
                                   Icon(
                                     Icons.verified_rounded,
                                     color: _teal,
                                     size: 13,
                                   ),
-                                  SizedBox(width: 3),
+                                  const SizedBox(width: 3),
                                   Text(
-                                    'Verified',
+                                    l.verifiedLabel,
                                     style: TextStyle(
                                       color: _teal,
                                       fontSize: 11,
@@ -504,32 +544,13 @@ class _CounselorCard extends StatelessWidget {
                               ),
                             ),
                           const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: favoriteDisabled ? null : onFavoriteToggle,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                isFavorite
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
-                                color: isFavorite
-                                    ? const Color(0xFFFFB300)
-                                    : const Color(0xFF6B7A8A),
-                                size: 18,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 3),
 
                       // Specialisation
                       Text(
-                        counselor.specialization,
+                        counselorSpec,
                         style: const TextStyle(
                           fontSize: 13,
                           color: _teal,
@@ -541,7 +562,7 @@ class _CounselorCard extends StatelessWidget {
                       // License number (from Firestore)
                       if (counselor.licenseNumber.isNotEmpty)
                         Text(
-                          'Lic: ${counselor.licenseNumber}',
+                          '${l.licenseShortLabel}: ${counselor.licenseNumber}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.grey,
@@ -570,7 +591,7 @@ class _CounselorCard extends StatelessWidget {
                               _buildStars(liveRating),
                               const SizedBox(width: 5),
                               Text(
-                                liveRating > 0 ? '$liveRating' : 'New',
+                                liveRating > 0 ? '$liveRating' : l.newLabel,
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -600,11 +621,13 @@ class _CounselorCard extends StatelessWidget {
                         children: [
                           _chip(
                             Icons.work_outline_rounded,
-                            '${counselor.experience} yrs',
+                            '${counselor.experience} ${l.yearsShortLabel}',
                           ),
                           _chip(
                             Icons.language_rounded,
-                            counselor.languages.take(2).join(', '),
+                            _localizedCounselorLanguages(context, counselor)
+                                .take(2)
+                                .join(', '),
                           ),
                         ],
                       ),
@@ -632,12 +655,12 @@ class _CounselorCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Per Session',
+                    Text(
+                      l.perSessionLabel,
                       style: TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                     Text(
-                      'Rs. 4000',
+                      'LKR ${counselor.consultationFee.round()}',
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -664,7 +687,7 @@ class _CounselorCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isFavorite ? 'Quick Rebook' : 'Book Now',
+                        l.bookNow,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,

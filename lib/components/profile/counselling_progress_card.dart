@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import '../../services/booking_service.dart';
 import '../../screens/booking/counselling_progress_screen.dart';
+import '../../utils/localized_entities.dart';
 
-/// Summary card shown on the Profile screen.
+/// Counselling Progress card shown on the Profile screen.
 /// Tapping "View Full Report" opens CounsellingProgressScreen.
 class CounsellingProgressCard extends StatefulWidget {
   final Color calmPurple;
@@ -44,6 +48,7 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Card(
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -56,31 +61,38 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: _teal.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: _teal.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.trending_up_rounded,
+                          color: _teal,
+                          size: 18,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.trending_up_rounded,
-                        color: _teal,
-                        size: 18,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l.counsellingProgress,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: widget.calmPurple,
+                            fontSize: 15,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Counselling Progress',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: widget.calmPurple,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 10),
                 GestureDetector(
                   onTap: () => Navigator.push(
                     context,
@@ -90,7 +102,7 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
                   ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: 8,
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
@@ -98,10 +110,12 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      'Full Report',
+                      l.fullReport,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: _teal,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -126,27 +140,23 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
                     children: [
                       _StatBox(
                         value: '${_stats['completed'] ?? 0}',
-                        label: 'Completed',
+                        label: l.completed,
                         color: _teal,
                         icon: Icons.check_circle_outline_rounded,
                       ),
                       const SizedBox(width: 10),
                       _StatBox(
                         value: '${_stats['upcoming'] ?? 0}',
-                        label: 'Upcoming',
+                        label: l.upcomingTab,
                         color: const Color(0xFF1976D2),
                         icon: Icons.event_outlined,
                       ),
                       const SizedBox(width: 10),
                       _StatBox(
-                        value:
-                            _stats['avgRating'] != null &&
-                                (_stats['avgRating'] as double) > 0
-                            ? '${_stats['avgRating']}'
-                            : '—',
-                        label: 'Avg Rating',
-                        color: const Color(0xFFFFB300),
-                        icon: Icons.star_outline_rounded,
+                        value: '${_stats['cancelled'] ?? 0}',
+                        label: l.cancelledTab,
+                        color: const Color(0xFFFF5A5F),
+                        icon: Icons.cancel_outlined,
                       ),
                     ],
                   ),
@@ -169,14 +179,18 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
                           color: _navy,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'Total invested in wellbeing:',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
+                        Expanded(
+                          child: Text(
+                            l.totalInvestedInWellbeing,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey[600],
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Text(
                           'LKR ${(_stats['totalSpent'] as double? ?? 0).toInt()}',
                           style: const TextStyle(
@@ -192,10 +206,10 @@ class _CounsellingProgressCardState extends State<CounsellingProgressCard> {
                   if ((_stats['recentSessions'] as List?)?.isNotEmpty ==
                       true) ...[
                     const SizedBox(height: 12),
-                    const Align(
+                    Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Recent Sessions',
+                        l.recentSessions,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -235,6 +249,7 @@ class _StatBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = Localizations.localeOf(context).languageCode;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -258,7 +273,13 @@ class _StatBox extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: lang == 'en' ? 10 : 9,
+                color: Colors.grey[600],
+                height: 1.1,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -274,8 +295,22 @@ class _MiniSessionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final status = (session['status'] as String?) ?? 'confirmed';
-    final name = (session['counselorName'] as String?) ?? 'Counselor';
+    final rawName = (session['counselorName'] as String?) ?? 'Counselor';
+    final name = _localizedCounselorName(context, rawName);
+    final rawDate = session['sessionDate'];
+    final date = rawDate is Timestamp
+        ? rawDate.toDate()
+        : rawDate is DateTime
+        ? rawDate
+        : null;
+    final dateText = date == null
+        ? ''
+        : DateFormat(
+            'MMM d',
+            Localizations.localeOf(context).toLanguageTag(),
+          ).format(date);
     Color dot;
     switch (status) {
       case 'completed':
@@ -298,26 +333,40 @@ class _MiniSessionRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF0E365E),
-              ),
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF0E365E),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (dateText.isNotEmpty)
+                  Text(
+                    dateText,
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+              ],
             ),
           ),
           Text(
             status == 'completed'
-                ? 'Done'
+                ? l.doneLabel
                 : status == 'confirmed'
-                ? 'Upcoming'
-                : 'Cancelled',
+                ? l.upcomingTab
+                : l.cancelledTab,
             style: TextStyle(fontSize: 11, color: dot),
           ),
         ],
       ),
     );
   }
+}
+
+String _localizedCounselorName(BuildContext context, String name) {
+  return localizePersonName(context, name);
 }

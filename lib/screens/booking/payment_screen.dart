@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import '../../models/therapist_model.dart';
 import '../../services/booking_service.dart';
 import '../../components/shared/booking_stepper.dart';
@@ -32,32 +33,110 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen> {
   static const Color _navy = Color(0xFF0E365E);
   static const Color _teal = Color(0xFF00BFA5);
-  static const int _sessionFeeLkr = 4000;
+
+  int get _sessionFeeLkr {
+    final fee = widget.therapist.consultationFee.round();
+    return fee > 0 ? fee : 4000;
+  }
 
   // Node.js backend URL — set BACKEND_URL in your .env file.
-  // Android emulator default: http://10.0.2.2:3000/createPaymentIntent
-  static final String _backendUrl =
-      dotenv.env['BACKEND_URL'] ?? 'http://10.0.2.2:3000/createPaymentIntent';
+  // Supports terminal override via --dart-define=BACKEND_URL=...
+  // Physical device fallback: http://192.168.1.21:3001/createPaymentIntent
+  String get _backendUrl {
+    const defined = String.fromEnvironment('BACKEND_URL');
+    final fromDefine = defined.trim();
+    if (fromDefine.isNotEmpty) return _normalizeBackendUrl(fromDefine);
+
+    final fromDotEnv = _readEnv('BACKEND_URL').trim();
+    if (fromDotEnv.isNotEmpty) return _normalizeBackendUrl(fromDotEnv);
+
+    return 'http://192.168.1.21:3001/createPaymentIntent';
+  }
 
   bool _isLoading = false;
   String? _error;
+  bool _stripeConfigured = false;
+  Future<void>? _stripeSetupFuture;
+
+  String _readEnv(String key, {String fallback = ''}) {
+    try {
+      final value = dotenv.env[key]?.trim();
+      if (value == null || value.isEmpty) return fallback;
+      return value;
+    } catch (_) {
+      // dotenv can throw NotInitializedError if load() wasn't called yet.
+      return fallback;
+    }
+  }
+
+  String get _stripePublishableKey {
+    const defined = String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
+    final fromDefine = defined.trim();
+    if (fromDefine.isNotEmpty) return fromDefine;
+    return _readEnv('STRIPE_PUBLISHABLE_KEY').trim();
+  }
+
+  String _normalizeBackendUrl(String raw) {
+    var v = raw.trim();
+    if (v.isEmpty) return 'http://192.168.1.21:3001/createPaymentIntent';
+
+    if (!v.startsWith('http://') && !v.startsWith('https://')) {
+      v = 'http://$v';
+    }
+
+    try {
+      final uri = Uri.parse(v);
+      final path = uri.path.trim();
+      if (path.isEmpty || path == '/') {
+        return uri.replace(path: '/createPaymentIntent').toString();
+      }
+      if (!path.endsWith('/createPaymentIntent')) {
+        final normalizedPath = path.endsWith('/')
+            ? '${path}createPaymentIntent'
+            : '$path/createPaymentIntent';
+        return uri.replace(path: normalizedPath).toString();
+      }
+      return uri.toString();
+    } catch (_) {
+      return 'http://192.168.1.21:3001/createPaymentIntent';
+    }
+  }
 
   String get _counselorName {
     final name = widget.therapist.name.trim();
     return name.isEmpty ? 'Counselor' : name;
   }
 
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   @override
   void initState() {
     super.initState();
-    _setupStripe();
+    _stripeSetupFuture = _setupStripe();
   }
 
   Future<void> _setupStripe() async {
-    final key = dotenv.env['STRIPE_PUBLISHABLE_KEY'] ?? '';
-    if (key.isNotEmpty) {
-      Stripe.publishableKey = key;
-      await Stripe.instance.applySettings();
+    _stripeConfigured = false;
+    final key = _stripePublishableKey;
+    if (key.isEmpty || !key.startsWith('pk_')) return;
+
+    Stripe.publishableKey = key;
+    await Stripe.instance.applySettings();
+    _stripeConfigured = true;
+  }
+
+  Future<void> _ensureStripeConfigured() async {
+    _stripeSetupFuture ??= _setupStripe();
+    await _stripeSetupFuture;
+    if (!_stripeConfigured) {
+      throw Exception(
+        'Stripe is not configured. Add a valid STRIPE_PUBLISHABLE_KEY and restart the app.',
+      );
     }
   }
 
@@ -69,6 +148,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     });
 
     try {
+      // Ensure Stripe has a valid publishable key before creating payment sheet.
+      await _ensureStripeConfigured();
+
       // Step 1: Pre-generate booking ref so we can tie the PaymentIntent to it.
       final prepared = BookingService().prepareBookingRef();
       final bookingRef = prepared.ref;
@@ -77,12 +159,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
       // Step 2: Call backend to create Stripe PaymentIntent.
       // Throws a descriptive Exception on any backend/network error.
       final clientSecret = await _fetchClientSecret(bookingRef.id);
+      final sheetAmount = NumberFormat('#,##0.00').format(_sessionFeeLkr);
 
       // Step 3: Initialise Stripe payment sheet.
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
           paymentIntentClientSecret: clientSecret,
           merchantDisplayName: 'MindCare',
+          primaryButtonLabel: 'Pay LKR $sheetAmount',
           returnURL: 'mindcare://stripe-redirect',
           style: ThemeMode.light,
           appearance: const PaymentSheetAppearance(
@@ -119,6 +203,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ),
       );
+    } on StripeConfigException {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Stripe setup failed. Check STRIPE_PUBLISHABLE_KEY and restart the app.';
+          _isLoading = false;
+        });
+      }
     } on StripeException catch (e) {
       if (mounted) {
         setState(() {
@@ -196,14 +288,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
   // ── UI ─────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final feeStr = 'LKR $_sessionFeeLkr';
+    final feeStr = 'LKR ${_sessionFeeLkr.toStringAsFixed(2)}';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFF),
+      backgroundColor: const Color(0xFFFFFCF5),
       appBar: AppBar(
-        title: const Text(
-          'Secure Payment',
-          style: TextStyle(color: _navy, fontWeight: FontWeight.w600),
+        title: Text(
+          _t('Secure Payment', 'ආරක්ෂිත ගෙවීම', 'பாதுகாப்பான கட்டணம்'),
+          style: const TextStyle(color: _navy, fontWeight: FontWeight.w600),
         ),
         centerTitle: true,
         backgroundColor: Colors.white,
@@ -310,7 +402,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             )
                           : const Icon(Icons.lock_rounded, size: 18),
                       label: Text(
-                        _isLoading ? 'Processing...' : 'Pay $feeStr Securely',
+                        _isLoading
+                            ? _t(
+                                'Processing...',
+                                'සකසමින්...',
+                                'செயலாக்கப்படுகிறது...',
+                              )
+                            : _t('Pay', 'ගෙවන්න', 'செலுத்துங்கள்') +
+                                  ' $feeStr ' +
+                                  _t('Securely', 'ආරක්ෂිතව', 'பாதுகாப்பாக'),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -372,8 +472,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             children: [
               const Icon(Icons.receipt_long_rounded, color: _navy, size: 18),
               const SizedBox(width: 8),
-              const Text(
-                'Order Summary',
+              Text(
+                _t('Order Summary', 'ඇණවුම් සාරාංශය', 'ஆர்டர் சுருக்கம்'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -385,35 +485,43 @@ class _PaymentScreenState extends State<PaymentScreen> {
           const SizedBox(height: 16),
           _summaryRow(
             Icons.person_outline_rounded,
-            'Counselor',
+            _t('Counselor', 'උපදේශක', 'ஆலோசகர்'),
             _counselorName,
           ),
           const SizedBox(height: 10),
           _summaryRow(
             Icons.psychology_outlined,
-            'Specialization',
+            _t('Specialization', 'විශේෂත්වය', 'சிறப்பு துறை'),
             widget.therapist.specialization,
           ),
           const SizedBox(height: 10),
           _summaryRow(
             Icons.calendar_today_rounded,
-            'Date',
+            _t('Date', 'දිනය', 'தேதி'),
             _formatDate(widget.selectedDate),
           ),
           const SizedBox(height: 10),
-          _summaryRow(Icons.access_time_rounded, 'Time', widget.selectedTime),
+          _summaryRow(
+            Icons.access_time_rounded,
+            _t('Time', 'වේලාව', 'நேரம்'),
+            widget.selectedTime,
+          ),
           const SizedBox(height: 10),
           _summaryRow(
             Icons.videocam_outlined,
-            'Session Type',
-            'Video Call (Jitsi Meet)',
+            _t('Session Type', 'සැසි වර්ගය', 'அமர்வு வகை'),
+            _t(
+              'Video Call (Jitsi Meet)',
+              'වීඩියෝ ඇමතුම (Jitsi Meet)',
+              'வீடியோ அழைப்பு (Jitsi Meet)',
+            ),
           ),
           const Divider(height: 24, color: Color(0xFFE8ECF2)),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Total',
+              Text(
+                _t('Total', 'මුළු මුදල', 'மொத்தம்'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
@@ -466,8 +574,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             children: [
               const Icon(Icons.credit_card_rounded, color: _navy, size: 18),
               const SizedBox(width: 8),
-              const Text(
-                'Payment Method',
+              Text(
+                _t('Payment Method', 'ගෙවීම් ක්‍රමය', 'கட்டண முறை'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -477,12 +585,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          // Accepted card types — Visa and Mastercard only
+          // Accepted card types — Visa and Mastercard (tappable to pay)
           Row(
             children: [
-              _CardBadge(label: 'VISA', color: const Color(0xFF1A1F71)),
+              GestureDetector(
+                onTap: _isLoading ? null : _onPayNow,
+                child: _CardBadge(
+                  label: 'VISA',
+                  color: const Color(0xFF1A1F71),
+                ),
+              ),
               const SizedBox(width: 10),
-              _CardBadge(label: 'Mastercard', color: const Color(0xFFEB001B)),
+              GestureDetector(
+                onTap: _isLoading ? null : _onPayNow,
+                child: _CardBadge(
+                  label: 'Mastercard',
+                  color: const Color(0xFFEB001B),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -504,8 +624,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Tap "Pay Securely" to open Stripe\'s encrypted card form. '
-                    'MindCare never stores your card number.',
+                    _t(
+                      'Click the button below to proceed with the secure payment.',
+                      'ආරක්ෂිත ගෙවීම සඳහා පහත බොත්තම ක්ලික් කරන්න.',
+                      'பாதுகாப்பான கட்டணத்திற்கு கீழே உள்ள பொத்தானை கிளிக் செய்யவும்.',
+                    ),
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ),

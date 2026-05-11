@@ -135,13 +135,90 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     }
   }
 
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  String _localizedName() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.nameSi.trim().isNotEmpty) {
+      return widget.therapist.nameSi.trim();
+    }
+    if (lang == 'ta' && widget.therapist.nameTa.trim().isNotEmpty) {
+      return widget.therapist.nameTa.trim();
+    }
+    return widget.therapist.name;
+  }
+
+  String _localizedSpecialization() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.specializationSi.trim().isNotEmpty) {
+      return widget.therapist.specializationSi.trim();
+    }
+    if (lang == 'ta' && widget.therapist.specializationTa.trim().isNotEmpty) {
+      return widget.therapist.specializationTa.trim();
+    }
+    return widget.therapist.specialization;
+  }
+
+  String _localizedDescription() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.descriptionSi.trim().isNotEmpty) {
+      return widget.therapist.descriptionSi.trim();
+    }
+    if (lang == 'ta' && widget.therapist.descriptionTa.trim().isNotEmpty) {
+      return widget.therapist.descriptionTa.trim();
+    }
+    return widget.therapist.description;
+  }
+
+  List<String> _localizedApproaches() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.approachesSi.isNotEmpty) {
+      return widget.therapist.approachesSi;
+    }
+    if (lang == 'ta' && widget.therapist.approachesTa.isNotEmpty) {
+      return widget.therapist.approachesTa;
+    }
+    return widget.therapist.approaches;
+  }
+
+  List<String> _localizedLanguages() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.languagesSi.isNotEmpty) {
+      return widget.therapist.languagesSi;
+    }
+    if (lang == 'ta' && widget.therapist.languagesTa.isNotEmpty) {
+      return widget.therapist.languagesTa;
+    }
+    return widget.therapist.languages;
+  }
+
+  List<String> _localizedAvailableDays() {
+    final lang = Localizations.localeOf(context).languageCode;
+    if (lang == 'si' && widget.therapist.availableDaysSi.isNotEmpty) {
+      return widget.therapist.availableDaysSi;
+    }
+    if (lang == 'ta' && widget.therapist.availableDaysTa.isNotEmpty) {
+      return widget.therapist.availableDaysTa;
+    }
+    return widget.therapist.availableDays;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFFFFCF5),
       appBar: AppBar(
-        title: const Text(
-          'Book a Session',
+        title: Text(
+          _t(
+            'Book a Session',
+            'වාරයක් වෙන් කරන්න',
+            'அமர்வை முன்பதிவு செய்யவும்',
+          ),
           style: TextStyle(
             color: _navy,
             fontWeight: FontWeight.w600,
@@ -168,9 +245,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   _buildProfileBanner(),
                   const SizedBox(height: 16),
                   _buildSection(
-                    title: 'About',
+                    title: _t('About', 'විස්තරය', 'விவரம்'),
                     child: Text(
-                      widget.therapist.description,
+                      _localizedDescription(),
                       style: const TextStyle(
                         fontSize: 13,
                         color: Colors.grey,
@@ -180,21 +257,25 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildSection(
-                    title: 'Therapeutic Approaches',
+                    title: _t(
+                      'Therapeutic Approaches',
+                      'චිකිත්සක ක්‍රම',
+                      'சிகிச்சை முறைகள்',
+                    ),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 6,
-                      children: widget.therapist.approaches
+                      children: _localizedApproaches()
                           .map((a) => _approachChip(a))
                           .toList(),
                     ),
                   ),
                   const SizedBox(height: 16),
                   _buildSection(
-                    title: 'Languages',
+                    title: _t('Languages', 'භාෂා', 'மொழிகள்'),
                     child: Wrap(
                       spacing: 8,
-                      children: widget.therapist.languages
+                      children: _localizedLanguages()
                           .map(
                             (l) => Chip(
                               label: Text(
@@ -210,13 +291,21 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildSection(
-                    title: 'Select a Date',
+                    title: _t(
+                      'Select a Date',
+                      'දිනයක් තෝරන්න',
+                      'தேதியைத் தேர்ந்தெடுக்கவும்',
+                    ),
                     child: _buildCalendar(),
                   ),
                   const SizedBox(height: 16),
                   if (_selectedDay != null)
                     _buildSection(
-                      title: 'Available Time Slots',
+                      title: _t(
+                        'Available Time Slots',
+                        'ලබා ගත හැකි වේලාවන්',
+                        'கிடைக்கும் நேரங்கள்',
+                      ),
                       child: _buildTimeSlots(),
                     ),
                   if (_hasPersonalConflict) ...[
@@ -254,6 +343,26 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  _buildSection(
+                    title: _t('Available Days', 'ලබා ගත හැකි දින', 'கிடைக்கும் நாட்கள்'),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: _localizedAvailableDays()
+                          .map(
+                            (day) => Chip(
+                              label: Text(
+                                day,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              backgroundColor: const Color(0xFFEEF2F7),
+                              side: BorderSide.none,
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -279,13 +388,21 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               elevation: 0,
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.payment_rounded, color: Colors.white, size: 18),
-                SizedBox(width: 8),
+                const Icon(
+                  Icons.payment_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  'Continue to Payment',
+                  _t(
+                    'Continue to Payment',
+                    'ගෙවීමට ඉදිරියට යන්න',
+                    'கட்டணத்திற்கு தொடரவும்',
+                  ),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -302,7 +419,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
 
   Widget _buildProfileBanner() {
     final t = widget.therapist;
-    final initials = t.name
+    final initials = _localizedName()
         .split(' ')
         .where((w) => w.isNotEmpty)
         .take(2)
@@ -359,7 +476,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        t.name,
+                        _localizedName(),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -379,7 +496,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  t.specialization,
+                  _localizedSpecialization(),
                   style: const TextStyle(
                     fontSize: 13,
                     color: _teal,
@@ -389,7 +506,11 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                 if (t.licenseNumber.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    'Lic: ${t.licenseNumber}',
+                    _t(
+                      'Lic: ${t.licenseNumber}',
+                      'බලපත්‍ර අංකය: ${t.licenseNumber}',
+                      'உரிமம்: ${t.licenseNumber}',
+                    ),
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                 ],
@@ -419,7 +540,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                     }),
                     const SizedBox(width: 4),
                     Text(
-                      t.rating > 0 ? '${t.rating} (${t.reviews})' : 'New',
+                      t.rating > 0
+                          ? '${t.rating} (${t.reviews})'
+                          : _t('New', 'අලුත්', 'புதியது'),
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -430,9 +553,16 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
                   children: [
                     _infoChip(
                       Icons.work_outline_rounded,
-                      '${t.experience} yrs exp',
+                      _t(
+                        '${t.experience} yrs exp',
+                        '${t.experience} වසර පළපුරුද්ද',
+                        '${t.experience} ஆண்டுகள் அனுபவம்',
+                      ),
                     ),
-                    _infoChip(Icons.schedule_rounded, '15 min'),
+                    _infoChip(
+                      Icons.schedule_rounded,
+                      _t('15 min', 'මිනිත්තු 15', '15 நிமிடங்கள்'),
+                    ),
                   ],
                 ),
               ],
@@ -459,6 +589,7 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
       firstDay: DateTime.now(),
       lastDay: DateTime.now().add(const Duration(days: 90)),
       focusedDay: _focusedDay,
+      locale: Localizations.localeOf(context).languageCode,
       selectedDayPredicate: (d) => isSameDay(d, _selectedDay),
       enabledDayPredicate: (d) => _isDayEnabled(d) && !_isBeforeToday(d),
       onDaySelected: (selected, focused) {
@@ -476,8 +607,13 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
           shape: BoxShape.circle,
         ),
         todayDecoration: BoxDecoration(
-          color: _navy.withValues(alpha: 0.15),
+          color: Colors.transparent,
           shape: BoxShape.circle,
+          border: Border.all(color: _teal, width: 2),
+        ),
+        todayTextStyle: const TextStyle(
+          color: _teal,
+          fontWeight: FontWeight.bold,
         ),
         disabledTextStyle: const TextStyle(color: Color(0xFFCCCCCC)),
       ),
@@ -514,9 +650,13 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
           color: const Color(0xFFF6F8FA),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Text(
-          'No future slots available for today. Please pick another date.',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
+        child: Text(
+          _t(
+            'No future slots available for today. Please pick another date.',
+            'අද සඳහා ඉදිරියේදී ඇති වේලාවන් නැත. කරුණාකර වෙනත් දිනයක් තෝරන්න.',
+            'இன்றைக்கு கிடைக்கும் நேரங்கள் இல்லை. தயவுசெய்து வேறு தேதியைத் தேர்ந்தெடுக்கவும்.',
+          ),
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
         ),
       );
     }
@@ -564,7 +704,9 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
               ),
             ),
             child: Text(
-              isBooked ? '$slot\nBooked' : slot,
+              isBooked
+                  ? '$slot\n${_t('Booked', 'වෙන් කර ඇත', 'முன்பதிவு செய்யப்பட்டது')}'
+                  : slot,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: isBooked ? 10 : 12,
@@ -585,6 +727,29 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
   Future<void> _onContinue() async {
     if (_selectedDay == null || _selectedTime == null) return;
 
+    final alreadyBookedSameCounselor = await BookingService()
+        .hasUserCounselorBookingOnDate(
+          counselorId: widget.therapist.id,
+          sessionDate: _selectedDay!,
+        );
+    if (!mounted) return;
+
+    if (alreadyBookedSameCounselor) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              'You can only book this counselor once per day. Please choose another counselor or date.',
+              'මෙම උපදේශකයාට දිනකට වරක් පමණක් වෙන් කළ හැක. කරුණාකර වෙනත් උපදේශකයෙක් හෝ දිනයක් තෝරන්න.',
+              'இந்த ஆலோசகரை ஒரு நாளுக்கு ஒருமுறை மட்டுமே முன்பதிவு செய்யலாம். வேறு ஆலோசகர் அல்லது தேதியைத் தேர்ந்தெடுக்கவும்.',
+            ),
+          ),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
+
     final hasConflict = await BookingService().hasUserBookingConflict(
       sessionDate: _selectedDay!,
       sessionTime: _selectedTime!,
@@ -594,11 +759,15 @@ class _TherapistDetailScreenState extends State<TherapistDetailScreen> {
     if (hasConflict) {
       setState(() => _hasPersonalConflict = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'You already have a session scheduled at this time. Please choose a different time slot.',
+            _t(
+              'You already have a session scheduled at this time. Please choose a different time slot.',
+              'ඔබට මේ වේලාවේ දැනටමත් වාරයක් සැලසුම් කර ඇත. කරුණාකර වෙනත් වේලාවක් තෝරන්න.',
+              'இந்த நேரத்தில் உங்களுக்கு ஏற்கனவே ஒரு அமர்வு திட்டமிடப்பட்டுள்ளது. வேறு நேரத்தைத் தேர்ந்தெடுக்கவும்.',
+            ),
           ),
-          backgroundColor: Color(0xFFC62828),
+          backgroundColor: const Color(0xFFC62828),
         ),
       );
       return;

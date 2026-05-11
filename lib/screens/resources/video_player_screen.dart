@@ -21,6 +21,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   bool _completionTracked = false;
   int _lastProgressSyncSecond = -1;
 
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -128,10 +135,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Great job! Keep practicing for better mental wellness.',
+            Text(
+              _t(
+                'Great job! Keep practicing for better mental wellness.',
+                'හොඳ වැඩක්! මනස සුවයට දිගටම පුහුණු වන්න.',
+                'அற்புதம்! மனநலத்திற்கு தொடர்ந்து பயிற்சி செய்யுங்கள்.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
+              style: const TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 24),
             ElevatedButton(
@@ -149,7 +160,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   vertical: 12,
                 ),
               ),
-              child: const Text('Done', style: TextStyle(color: Colors.white)),
+              child: Text(
+                _t('Done', 'හරි', 'முடிந்தது'),
+                style: const TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -190,8 +204,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             children: [
               const Icon(Icons.error_outline, color: Colors.white, size: 64),
               const SizedBox(height: 20),
-              const Text(
-                'Cannot Play In-App',
+              Text(
+                _t(
+                  'Cannot Play In-App',
+                  'යෙදුම තුළ වාදනය කළ නොහැක',
+                  'பயன்பாட்டில் இயக்க முடியாது',
+                ),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -199,12 +217,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 40),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
-                  'This video is restricted from in-app playback — it may be set to "Made for Kids" or have embedding disabled in YouTube Studio. Tap below to watch it in the YouTube app.',
+                  _t(
+                    'This video is restricted from in-app playback. Tap below to watch it in YouTube.',
+                    'මෙම වීඩියෝව යෙදුම තුළ වාදනයට සීමා කර ඇත. YouTube තුළ බැලීමට පහළ බොත්තම තට්ටු කරන්න.',
+                    'இந்த வீடியோ பயன்பாட்டில் இயக்கப்பட முடியாது. YouTube-ல் பார்க்க கீழே அழுத்தவும்.',
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
               const SizedBox(height: 24),
@@ -216,8 +238,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   }
                 },
                 icon: const Icon(Icons.open_in_new, color: Colors.white),
-                label: const Text(
-                  'Open in YouTube',
+                label: Text(
+                  _t(
+                    'Open in YouTube',
+                    'YouTube තුළ විවෘත කරන්න',
+                    'YouTube-ல் திறக்கவும்',
+                  ),
                   style: TextStyle(color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -240,8 +266,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Go Back',
+                child: Text(
+                  _t('Go Back', 'ආපසු යන්න', 'திரும்பிச் செல்ல'),
                   style: TextStyle(color: Colors.white),
                 ),
               ),
@@ -261,7 +287,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          widget.video.title,
+          widget.video.localizedTitle(
+            Localizations.localeOf(context).languageCode,
+          ),
           style: const TextStyle(color: Colors.white, fontSize: 16),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -313,7 +341,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.video.title,
+          widget.video.localizedTitle(
+            Localizations.localeOf(context).languageCode,
+          ),
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
@@ -342,7 +372,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             Icon(Icons.timer, size: 16, color: Colors.grey[600]),
             const SizedBox(width: 4),
             Text(
-              '${(widget.video.durationSeconds / 60).round()} min',
+              '${(widget.video.durationSeconds / 60).round()} ${_t('min', 'මිනි', 'நிமி')}',
               style: TextStyle(color: Colors.grey[600]),
             ),
           ],
@@ -355,8 +385,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'About this video',
+        Text(
+          _t('About this video', 'මෙම වීඩියෝව පිළිබඳව', 'இந்த வீடியோ பற்றி'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -365,7 +395,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          widget.video.description,
+          widget.video.localizedDescription(
+            Localizations.localeOf(context).languageCode,
+          ),
           style: const TextStyle(
             fontSize: 14,
             height: 1.6,
@@ -387,12 +419,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
-              Icon(Icons.lightbulb_outline, color: Color(0xFF00BFA5)),
-              SizedBox(width: 8),
+            children: [
+              const Icon(Icons.lightbulb_outline, color: Color(0xFF00BFA5)),
+              const SizedBox(width: 8),
               Text(
-                'Mental Wellness Tips',
-                style: TextStyle(
+                _t(
+                  'Mental Wellness Tips',
+                  'මානසික සුවතා උපදෙස්',
+                  'மனநல குறிப்புகள்',
+                ),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF0E365E),
@@ -402,11 +438,33 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ),
           const SizedBox(height: 12),
           _buildTip(
-            'Tap the fullscreen button for a better viewing experience',
+            _t(
+              'Tap the fullscreen button for a better viewing experience',
+              'හොඳ නැරඹීමක් සඳහා fullscreen බොත්තම භාවිත කරන්න',
+              'சிறந்த பார்வைக்காக முழுத்திரை பொத்தானை அழுத்தவும்',
+            ),
           ),
-          _buildTip('Find a quiet, comfortable space'),
-          _buildTip('Use headphones for better immersion'),
-          _buildTip('Practice regularly for lasting benefits'),
+          _buildTip(
+            _t(
+              'Find a quiet, comfortable space',
+              'නිශ්ශබ්ද සහ සැප පහසු ස්ථානයක් තෝරන්න',
+              'அமைதியான, வசதியான இடத்தைத் தேர்வுசெய்க',
+            ),
+          ),
+          _buildTip(
+            _t(
+              'Use headphones for better immersion',
+              'වඩා හොඳ අත්දැකීමක් සඳහා හෙඩ්ෆෝන් භාවිත කරන්න',
+              'சிறந்த அனுபவத்திற்காக ஹெட்போன் பயன்படுத்தவும்',
+            ),
+          ),
+          _buildTip(
+            _t(
+              'Practice regularly for lasting benefits',
+              'දිගුකාලීන ප්‍රතිලාභ සඳහා නිතිපතා පුහුණු වන්න',
+              'நீடித்த பலன்களுக்கு தொடர்ந்து பயிற்சி செய்யுங்கள்',
+            ),
+          ),
         ],
       ),
     );

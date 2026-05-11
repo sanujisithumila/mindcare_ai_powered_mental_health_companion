@@ -25,6 +25,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _loading = false;
   String? _error;
 
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   // Password strength
   int _strength = 0; // 0–4:  weak → strong
 
@@ -71,12 +78,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _confirmCtrl.clear();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: Colors.white),
-              SizedBox(width: 10),
-              Text('Password updated successfully'),
+              const Icon(Icons.check_circle_rounded, color: Colors.white),
+              const SizedBox(width: 10),
+              Text(
+                _t(
+                  'Password updated successfully',
+                  'මුරපදය සාර්ථකව යාවත්කාලීන කළා',
+                  'கடவுச்சொல் வெற்றிகரமாக புதுப்பிக்கப்பட்டது',
+                ),
+              ),
             ],
           ),
           backgroundColor: _teal,
@@ -85,15 +98,31 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       );
       Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
-      String msg = 'Failed to update password.';
+      String msg = _t(
+        'Failed to update password.',
+        'මුරපදය යාවත්කාලීන කිරීම අසාර්ථකයි.',
+        'கடவுச்சொல்லை புதுப்பிக்க முடியவில்லை.',
+      );
       if (e.code == 'wrong-password') {
-        msg = 'Current password is incorrect.';
+        msg = _t(
+          'Current password is incorrect.',
+          'වත්මන් මුරපදය වැරදියි.',
+          'தற்போதைய கடவுச்சொல் தவறானது.',
+        );
       }
       if (e.code == 'requires-recent-login') {
-        msg = 'Please log out and log back in.';
+        msg = _t(
+          'Please log out and log back in.',
+          'කරුණාකර ඉවත්ව නැවත පිවිසෙන්න.',
+          'வெளியேறி மீண்டும் உள்நுழையவும்.',
+        );
       }
       if (e.code == 'weak-password') {
-        msg = 'New password is too weak.';
+        msg = _t(
+          'New password is too weak.',
+          'නව මුරපදය අතිශය දුර්වලයි.',
+          'புதிய கடவுச்சொல் மிகவும் பலவீனமாக உள்ளது.',
+        );
       }
       setState(() {
         _loading = false;
@@ -120,13 +149,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   String get _strengthLabel {
     switch (_strength) {
       case 1:
-        return 'Weak';
+        return _t('Weak', 'දුර්වල', 'பலவீனம்');
       case 2:
-        return 'Fair';
+        return _t('Fair', 'සාමාන්‍ය', 'சராசரி');
       case 3:
-        return 'Good';
+        return _t('Good', 'හොඳ', 'நன்று');
       case 4:
-        return 'Strong';
+        return _t('Strong', 'ශක්තිමත්', 'வலிமையானது');
       default:
         return '';
     }
@@ -140,8 +169,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            clipBehavior: Clip.antiAlias,
             backgroundColor: _navy,
-            expandedHeight: 120,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
+            ),
+            expandedHeight: 76,
+            leadingWidth: 42,
+            titleSpacing: 0,
             leading: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new_rounded,
@@ -149,34 +184,26 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               ),
               onPressed: () => Navigator.pop(context),
             ),
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
-              title: const Text(
+            title: Text(
+              _t(
                 'Change Password',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
+                'මුරපදය වෙනස් කරන්න',
+                'கடவுச்சொல்லை மாற்றவும்',
               ),
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_navy, Color(0xFF26A69A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 28, right: 20),
-                    child: Icon(
-                      Icons.lock_rounded,
-                      size: 70,
-                      color: Colors.white.withValues(alpha: 0.07),
-                    ),
-                  ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            flexibleSpace: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_navy, Color(0xFF26A69A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
             ),
@@ -207,7 +234,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Use a strong password with at least 8 characters, uppercase, numbers and symbols.',
+                              _t(
+                                'Use a strong password with at least 8 characters, uppercase, numbers and symbols.',
+                                'අවම වශයෙන් අක්ෂර 8ක්, ලොකු අකුරු, අංක සහ සංකේත සමඟ ශක්තිමත් මුරපදයක් භාවිත කරන්න.',
+                                'குறைந்தது 8 எழுத்துகள், பெரிய எழுத்து, எண்கள் மற்றும் குறியீடுகளுடன் வலுவான கடவுச்சொல்லைப் பயன்படுத்தவும்.',
+                              ),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: Colors.grey[700],
@@ -219,32 +250,61 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
 
                     const SizedBox(height: 28),
-                    _fieldLabel('Current Password'),
+                    _fieldLabel(
+                      _t(
+                        'Current Password',
+                        'වත්මන් මුරපදය',
+                        'தற்போதைய கடவுச்சொல்',
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _passwordField(
                       controller: _currentCtrl,
-                      hint: 'Enter your current password',
+                      hint: _t(
+                        'Enter your current password',
+                        'වත්මන් මුරපදය ඇතුළු කරන්න',
+                        'தற்போதைய கடவுச்சொல்லை உள்ளிடவும்',
+                      ),
                       visible: _showCurrent,
                       onToggle: () =>
                           setState(() => _showCurrent = !_showCurrent),
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Required' : null,
+                      validator: (v) => (v == null || v.isEmpty)
+                          ? _t('Required', 'අවශ්‍යයි', 'தேவை')
+                          : null,
                     ),
 
                     const SizedBox(height: 20),
-                    _fieldLabel('New Password'),
+                    _fieldLabel(
+                      _t('New Password', 'නව මුරපදය', 'புதிய கடவுச்சொல்'),
+                    ),
                     const SizedBox(height: 8),
                     _passwordField(
                       controller: _newCtrl,
-                      hint: 'Enter new password',
+                      hint: _t(
+                        'Enter new password',
+                        'නව මුරපදය ඇතුළු කරන්න',
+                        'புதிய கடவுச்சொல்லை உள்ளிடவும்',
+                      ),
                       visible: _showNew,
                       onToggle: () => setState(() => _showNew = !_showNew),
                       onChanged: _evaluateStrength,
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Required';
-                        if (v.length < 8) return 'At least 8 characters';
+                        if (v == null || v.isEmpty) {
+                          return _t('Required', 'අවශ්‍යයි', 'தேவை');
+                        }
+                        if (v.length < 8) {
+                          return _t(
+                            'At least 8 characters',
+                            'අවම වශයෙන් අක්ෂර 8ක්',
+                            'குறைந்தது 8 எழுத்துகள்',
+                          );
+                        }
                         if (v == _currentCtrl.text) {
-                          return 'Must differ from current password';
+                          return _t(
+                            'Must differ from current password',
+                            'වත්මන් මුරපදයට වඩා වෙනස් විය යුතුයි',
+                            'தற்போதைய கடவுச்சொல்லில் இருந்து வேறுபட வேண்டும்',
+                          );
                         }
                         return null;
                       },
@@ -282,17 +342,35 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ],
 
                     const SizedBox(height: 20),
-                    _fieldLabel('Confirm New Password'),
+                    _fieldLabel(
+                      _t(
+                        'Confirm New Password',
+                        'නව මුරපදය තහවුරු කරන්න',
+                        'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்',
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _passwordField(
                       controller: _confirmCtrl,
-                      hint: 'Confirm new password',
+                      hint: _t(
+                        'Confirm new password',
+                        'නව මුරපදය තහවුරු කරන්න',
+                        'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்',
+                      ),
                       visible: _showConfirm,
                       onToggle: () =>
                           setState(() => _showConfirm = !_showConfirm),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Required';
-                        if (v != _newCtrl.text) return 'Passwords do not match';
+                        if (v == null || v.isEmpty) {
+                          return _t('Required', 'අවශ්‍යයි', 'தேவை');
+                        }
+                        if (v != _newCtrl.text) {
+                          return _t(
+                            'Passwords do not match',
+                            'මුරපද ගැලපෙන්නේ නැහැ',
+                            'கடவுச்சொற்கள் பொருந்தவில்லை',
+                          );
+                        }
                         return null;
                       },
                     ),
@@ -435,14 +513,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   strokeWidth: 2.5,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.lock_reset_rounded, color: Colors.white),
-                  SizedBox(width: 8),
+                  const Icon(Icons.lock_reset_rounded, color: Colors.white),
+                  const SizedBox(width: 8),
                   Text(
-                    'Update Password',
-                    style: TextStyle(
+                    _t(
+                      'Update Password',
+                      'මුරපදය යාවත්කාලීන කරන්න',
+                      'கடவுச்சொல்லை புதுப்பிக்கவும்',
+                    ),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
                       fontSize: 16,

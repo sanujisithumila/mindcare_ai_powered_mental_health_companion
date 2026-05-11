@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/journal_service.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/emotion_analysis_service.dart';
 
@@ -40,6 +42,40 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
     'Describe a moment today when you felt at peace. What was happening?',
     "If a close friend were going through exactly what you're facing, what would you tell them?",
   ];
+
+  List<String> _localizedPrompts(String code) {
+    if (code == 'si') {
+      return [
+        'මෑතකදී ඔබේ මනසට බරක් වූයේ කුමක්ද?',
+        'අද ඔබව සිනාසවූයේ කුමක්ද?',
+        'අද ඔබට අභියෝගයක් වූ දෙයක් විස්තර කරන්න.',
+        'දැන් ඔබ කෘතඥ වන දෙය කුමක්ද?',
+        'අද ඔබට වඩාත්ම ශක්තිමත් ලෙස දැනුණු හැඟීම් මොනවාද?',
+        'ඔබේ ශරීරය දැන් කෙසේද? එහි තදබදයක් හෝ ලිහිලක් දැනෙන තැන් කොහෙද?',
+        'ඔබ අරගල කරන දෙයක් ගැන ඔබටම මෘදු කෙටි ලිපියක් ලියන්න.',
+        'ඔබ මෑතකදී සම්පූර්ණ කළ, වැඩි ගෞරවයක් ලැබිය යුතු එක් දෙයක් කුමක්ද?',
+        'අද ඔබට සාමකාමී බව දැනුණු මොහොතක් විස්තර කරන්න. එවිට මොකද වෙමින් තිබුණේ?',
+        'ඔබේ ඉදිරියේ මිතුරෙකු මෙයට සමාන දෙයකට මුහුණ දුන්නොත් ඔහුට/ඇයට ඔබ කියන්නේ මොනවාද?',
+      ];
+    }
+
+    if (code == 'ta') {
+      return [
+        'சமீபத்தில் உங்கள் மனதை அதிகமாகப் பிடித்தது என்ன?',
+        'இன்று உங்களை சிரிக்க வைத்தது என்ன?',
+        'இன்று உங்களை சவாலாக்கிய ஒன்றை விவரிக்கவும்.',
+        'இப்போது நீங்கள் எதற்காக நன்றியுள்ளவராக இருக்கிறீர்கள்?',
+        'இன்று நீங்கள் மிகத் தீவிரமாக உணர்ந்த உணர்ச்சிகள் எவை?',
+        'உங்கள் உடல் எப்படி உணர்கிறது? இறுக்கம் அல்லது தளர்வு எங்கு தெரிகிறது?',
+        'நீங்கள் போராடும் ஒன்றைப் பற்றி உங்களுக்கே ஒரு சுருக்கமான, மென்மையான கடிதம் எழுதுங்கள்.',
+        'சமீபத்தில் நீங்கள் முடித்த, அதிக பாராட்டு பெற வேண்டிய ஒரு விஷயம் என்ன?',
+        'இன்று நீங்கள் அமைதியாக உணர்ந்த ஒரு தருணத்தை விவரிக்கவும். அப்போது என்ன நடந்தது?',
+        'உங்கள் நிலையைப் போலவே ஒரு நெருங்கிய நண்பர் இருந்தால், நீங்கள் அவருக்கு என்ன சொல்வீர்கள்?',
+      ];
+    }
+
+    return _prompts;
+  }
 
   @override
   void initState() {
@@ -83,10 +119,12 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
     try {
       final service = JournalService();
       final stats = await service.getJournalStats();
+      final localeCode = Platform.localeName.split('_').first.toLowerCase();
       setState(() {
         _currentStreak = stats['streak'] ?? 0;
         // Random prompt each visit so users always see something different
-        _dailyPrompt = _prompts[Random().nextInt(_prompts.length)];
+        final prompts = _localizedPrompts(localeCode);
+        _dailyPrompt = prompts[Random().nextInt(prompts.length)];
       });
     } catch (_) {}
   }
@@ -191,6 +229,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final characterCount = _contentController.text.length;
 
     return Scaffold(
@@ -218,8 +257,8 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                       color: Color(0xFF1A1C1E),
                       size: 20,
                     ),
-                    label: const Text(
-                      'Back',
+                    label: Text(
+                      l.back,
                       style: TextStyle(
                         color: Color(0xFF1A1C1E),
                         fontSize: 15,
@@ -257,7 +296,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                '$_currentStreak day streak',
+                                '$_currentStreak ${l.dayStreakLabel}',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -282,9 +321,9 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Write Your Entry',
+                            l.writeYourEntryTitle,
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -299,8 +338,8 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                             size: 16,
                             color: Color(0xFF0E365E),
                           ),
-                          label: const Text(
-                            'Entries',
+                          label: Text(
+                            l.entriesLabel,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -346,8 +385,8 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            "Today's prompt",
+                          Text(
+                            l.todaysPromptLabel,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -389,8 +428,8 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                           height: 1.6,
                           color: Color(0xFF1A1C1E),
                         ),
-                        decoration: const InputDecoration(
-                          hintText: 'Start writing your thoughts...',
+                        decoration: InputDecoration(
+                          hintText: l.startWritingThoughtsHint,
                           hintStyle: TextStyle(
                             color: Colors.grey,
                             fontSize: 15,
@@ -407,7 +446,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                          'Keep writing — emotion analysis activates after 20 characters ✨',
+                          l.emotionAnalysisHint,
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey[500],
@@ -437,7 +476,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '$characterCount characters',
+                    '$characterCount ${l.charactersLabel}',
                     style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                   ),
                   ElevatedButton.icon(
@@ -464,7 +503,7 @@ class _WriteJournalScreenState extends State<WriteJournalScreen>
                           )
                         : const Icon(Icons.send, color: Colors.white, size: 18),
                     label: Text(
-                      _isSaving ? 'Analyzing...' : 'Save Entry',
+                      _isSaving ? l.analyzingLabel : l.saveEntry,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
@@ -556,7 +595,7 @@ class _LiveEmotionSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Feeling ${profile.dominantEmotion}',
+                  '${AppLocalizations.of(context)!.feelingLabel} ${profile.dominantEmotion}',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -619,7 +658,7 @@ class _InsightSheet extends StatelessWidget {
           Text(profile.dominantEmoji, style: const TextStyle(fontSize: 56)),
           const SizedBox(height: 8),
           Text(
-            'Entry Saved!',
+            AppLocalizations.of(context)!.entrySavedTitle,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -628,7 +667,7 @@ class _InsightSheet extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Here\'s what your writing revealed:',
+            AppLocalizations.of(context)!.writingInsightIntro,
             style: TextStyle(fontSize: 14, color: Colors.grey[600]),
           ),
           const SizedBox(height: 20),
@@ -643,7 +682,8 @@ class _InsightSheet extends StatelessWidget {
                 color: accentColor,
               ),
               _Chip(
-                label: 'Sentiment: ${profile.sentimentLabel}',
+                label:
+                    '${AppLocalizations.of(context)!.sentimentLabel}: ${profile.sentimentLabel}',
                 icon: '📊',
                 color: Colors.blueGrey,
               ),
@@ -678,7 +718,7 @@ class _InsightSheet extends StatelessWidget {
           if (profile.detectedKeywords.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text(
-              'Detected emotion words:',
+              AppLocalizations.of(context)!.detectedEmotionWordsLabel,
               style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
             const SizedBox(height: 6),
@@ -723,8 +763,8 @@ class _InsightSheet extends StatelessWidget {
                       ),
                       side: const BorderSide(color: Color(0xFFE9D5BF)),
                     ),
-                    child: const Text(
-                      'Done',
+                    child: Text(
+                      AppLocalizations.of(context)!.done,
                       style: TextStyle(
                         color: Color(0xFF7A4B22),
                         fontWeight: FontWeight.w600,
@@ -753,8 +793,8 @@ class _InsightSheet extends StatelessWidget {
                       color: Color(0xFFFFD089),
                       size: 17,
                     ),
-                    label: const Text(
-                      'Talk to MindCare',
+                    label: Text(
+                      AppLocalizations.of(context)!.talkToMindCare,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white,

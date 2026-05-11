@@ -16,17 +16,61 @@ class VideoService {
   final Map<String, int> _durationCache = <String, int>{};
 
   String? get _userId => _auth.currentUser?.uid;
-
-  // Converts a display-name like "Self Motivation" → "self_motivation" (Firestore doc ID)
   static String _categoryDocId(String name) =>
       name.toLowerCase().trim().replaceAll(' ', '_');
+
+  Future<void> seedSampleVideos() async {
+    try {
+      final existing = await _firestore
+          .collectionGroup('videos')
+          .limit(1)
+          .get();
+      if (existing.docs.isNotEmpty) return;
+
+      final now = DateTime.now();
+      final batch = _firestore.batch();
+
+      for (final sample in _sampleVideos) {
+        final categoryKey = sample['categoryKey'] as String;
+        final id = sample['id'] as String;
+        final youtubeUrl = sample['youtubeUrl'] as String;
+        final videoId = VideoModel.extractVideoIdFromUrl(youtubeUrl) ?? '';
+        final thumb = videoId.isEmpty
+            ? ''
+            : 'https://img.youtube.com/vi/$videoId/hqdefault.jpg';
+
+        final ref = _firestore
+            .collection('resources')
+            .doc(categoryKey)
+            .collection('videos')
+            .doc(id);
+
+        batch.set(ref, {
+          'id': id,
+          'title': sample['title'],
+          'description': sample['description'],
+          'youtubeUrl': youtubeUrl,
+          'thumbnailUrl': thumb,
+          'category': sample['categoryLabel'],
+          'durationSeconds': sample['durationSeconds'],
+          'createdAt': Timestamp.fromDate(now),
+          'isActive': true,
+          'order': sample['order'],
+          'sessionNumber': sample['sessionNumber'],
+          'videoTime': sample['videoTime'],
+        }, SetOptions(merge: true));
+      }
+
+      await batch.commit();
+    } catch (e) {
+      debugPrint('Error seeding sample videos: $e');
+    }
+  }
 
   Future<List<VideoModel>> getVideos({String? category}) async {
     try {
       final QuerySnapshot<Map<String, dynamic>> snapshot;
       if (category == null || category == 'All') {
-        // collectionGroup WITHOUT a where-clause avoids needing a
-        // COLLECTION_GROUP_ASC index; we filter isActive in Dart instead.
         snapshot = await _firestore.collectionGroup('videos').get();
       } else {
         snapshot = await _firestore
@@ -37,7 +81,7 @@ class VideoService {
       }
 
       final videos = snapshot.docs
-          .map((doc) => VideoModel.fromMap(doc.data()))
+          .map((doc) => VideoModel.fromMap({'docId': doc.id, ...doc.data()}))
           .where((v) => v.isActive)
           .toList();
 
@@ -86,6 +130,17 @@ class VideoService {
           .collection('recently_viewed')
           .doc(videoId)
           .set({
+            'videoId': videoId,
+            'viewedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+
+      await _firestore
+          .collection('resources')
+          .doc('recently_used')
+          .collection('videos')
+          .doc('${_userId}_$videoId')
+          .set({
+            'userId': _userId,
             'videoId': videoId,
             'viewedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
@@ -159,6 +214,17 @@ class VideoService {
             'videoId': videoId,
             'viewedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
+
+      await _firestore
+          .collection('resources')
+          .doc('recently_used')
+          .collection('videos')
+          .doc('${_userId}_$videoId')
+          .set({
+            'userId': _userId,
+            'videoId': videoId,
+            'viewedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Error tracking completion: $e');
     }
@@ -184,10 +250,18 @@ class VideoService {
         totalWatchTime += (data['totalWatchTimeSeconds'] ?? 0) as int;
       }
 
+      final inProgressSnap = await _firestore
+          .collection('users')
+          .doc(_userId)
+          .collection('video_progress')
+          .where('isCompleted', isEqualTo: false)
+          .get();
+
       return {
         'totalVideosWatched': analyticsSnapshot.docs.length,
         'totalWatchCount': totalWatched,
         'totalCompleted': totalCompleted,
+        'inProgressVideos': inProgressSnap.docs.length,
         'totalWatchTimeMinutes': (totalWatchTime / 60).round(),
         'completionRate': totalWatched > 0
             ? ((totalCompleted / totalWatched) * 100).round()
@@ -315,6 +389,7 @@ class VideoService {
   }
 
   static int resolveSessionOrder(VideoModel video) {
+    if (video.sessionNumber > 0) return video.sessionNumber;
     if (video.order > 0) return video.order;
     return extractSessionNumber(video.title) ?? 9999;
   }
@@ -369,19 +444,29 @@ class VideoService {
   Future<void> toggleFavorite(String videoId) async {
     if (_userId == null) return;
     try {
-      final docRef = _firestore
+      final userRef = _firestore
           .collection('users')
           .doc(_userId)
           .collection('favorite_videos')
           .doc(videoId);
-      final doc = await docRef.get();
+      final resourceRef = _firestore
+          .collection('resources')
+          .doc('video_favourites')
+          .collection('videos')
+          .doc('${_userId}_$videoId');
+
+      final doc = await userRef.get();
       if (doc.exists) {
-        await docRef.delete();
+        await userRef.delete();
+        await resourceRef.delete();
       } else {
-        await docRef.set({
+        final payload = {
           'videoId': videoId,
+          'userId': _userId,
           'createdAt': FieldValue.serverTimestamp(),
-        });
+        };
+        await userRef.set(payload);
+        await resourceRef.set(payload);
       }
     } catch (e) {
       debugPrint('Error toggling favourite: $e');
@@ -392,10 +477,10 @@ class VideoService {
     if (_userId == null) return false;
     try {
       final doc = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('favorite_videos')
-          .doc(videoId)
+          .collection('resources')
+          .doc('video_favourites')
+          .collection('videos')
+          .doc('${_userId}_$videoId')
           .get();
       return doc.exists;
     } catch (e) {
@@ -407,12 +492,16 @@ class VideoService {
     if (_userId == null) return [];
     try {
       final favSnapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('favorite_videos')
+          .collection('resources')
+          .doc('video_favourites')
+          .collection('videos')
+          .where('userId', isEqualTo: _userId)
           .get();
 
-      final ids = favSnapshot.docs.map((d) => d.id).toList();
+      final ids = favSnapshot.docs
+          .map((d) => (d.data()['videoId'] as String?) ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
 
       if (ids.isEmpty) return [];
 
@@ -429,24 +518,33 @@ class VideoService {
   Future<List<VideoModel>> getRecentlyWatchedVideos({int limit = 10}) async {
     if (_userId == null) return [];
     try {
-      final cutoff = DateTime.now().subtract(const Duration(days: 7));
       final snapshot = await _firestore
-          .collection('users')
-          .doc(_userId)
-          .collection('recently_viewed')
-          .where('viewedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(cutoff))
-          .orderBy('viewedAt', descending: true)
-          .limit(limit)
+          .collection('resources')
+          .doc('recently_used')
+          .collection('videos')
+          .where('userId', isEqualTo: _userId)
           .get();
 
-      final ids = snapshot.docs
+      final sortedDocs = [...snapshot.docs]
+        ..sort((a, b) {
+          final aTs = a.data()['viewedAt'] as Timestamp?;
+          final bTs = b.data()['viewedAt'] as Timestamp?;
+          return (bTs?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0))
+              .compareTo(
+                aTs?.toDate() ?? DateTime.fromMillisecondsSinceEpoch(0),
+              );
+        });
+
+      final ids = sortedDocs
+          .take(limit)
           .map((d) => (d.data()['videoId'] as String?) ?? d.id)
           .toList();
 
       if (ids.isEmpty) return [];
 
       final allVideos = await getVideos();
-      return allVideos.where((v) => ids.contains(v.id)).toList();
+      final map = {for (final v in allVideos) v.id: v};
+      return ids.map((id) => map[id]).whereType<VideoModel>().toList();
     } catch (e) {
       debugPrint('Error getting recently watched: $e');
       return [];
@@ -495,97 +593,114 @@ class VideoService {
     }
   }
 
-  /// Seeds the Firestore structure:
-  ///   resources/{categoryId}           ← category document
-  ///   resources/meditation/videos/med_v1..med_v4  ← 4 meditation videos
-  ///   All other categories get an empty 'videos' subcollection
-  ///   (Firestore doesn't store empty subcollections — you just won't need
-  ///    to seed placeholder docs.  Add real videos later via Firebase Console.)
-  Future<void> seedSampleVideos() async {
-    final batch = _firestore.batch();
-
-    // ── 1. Create 9 category documents under resources/ ──────────────────
-    const categoryDefs = [
-      {'id': 'meditation', 'name': 'Meditation'},
-      {'id': 'therapy', 'name': 'Therapy'},
-      {'id': 'breathing', 'name': 'Breathing'},
-      {'id': 'sleep', 'name': 'Sleep'},
-      {'id': 'focus', 'name': 'Focus'},
-      {'id': 'self_motivation', 'name': 'Self Motivation'},
-      {'id': 'stress', 'name': 'Stress'},
-      {'id': 'wellness', 'name': 'Wellness'},
-      {'id': 'music', 'name': 'Music'},
-    ];
-
-    for (final cat in categoryDefs) {
-      batch.set(_firestore.collection('resources').doc(cat['id']), {
-        'name': cat['name'],
-        'isActive': true,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    }
-
-    // ── 2. Seed 4 Meditation videos under resources/meditation/videos/ ────
-    const meditationVideos = [
-      {
-        'id': 'med_v1',
-        'title': 'Guided Meditation for Inner Peace',
-        'description':
-            'A calming guided meditation to centre your mind and relieve daily stress.',
-        'youtubeUrl': 'https://youtu.be/BUPFzR6NTic',
-        'thumbnailUrl': 'https://img.youtube.com/vi/BUPFzR6NTic/hqdefault.jpg',
-        'category': 'Meditation',
-        'durationSeconds': 600,
-        'isActive': true,
-        'order': 1,
-      },
-      {
-        'id': 'med_v2',
-        'title': 'Morning Mindfulness Meditation',
-        'description':
-            'Start your day with clarity and calm using this morning mindfulness session.',
-        'youtubeUrl': 'https://youtu.be/f2hnlarCszs',
-        'thumbnailUrl': 'https://img.youtube.com/vi/f2hnlarCszs/hqdefault.jpg',
-        'category': 'Meditation',
-        'durationSeconds': 600,
-        'isActive': true,
-        'order': 2,
-      },
-      {
-        'id': 'med_v3',
-        'title': 'Deep Relaxation Meditation',
-        'description':
-            'A deep relaxation meditation to help you unwind and restore inner balance.',
-        'youtubeUrl': 'https://youtu.be/ojTKSM7en9I',
-        'thumbnailUrl': 'https://img.youtube.com/vi/ojTKSM7en9I/hqdefault.jpg',
-        'category': 'Meditation',
-        'durationSeconds': 480,
-        'isActive': true,
-        'order': 3,
-      },
-      {
-        'id': 'med_v4',
-        'title': 'Sleep Meditation for Rest',
-        'description':
-            'A gentle sleep meditation to help you unwind and drift into restful sleep.',
-        'youtubeUrl': 'https://youtu.be/zNudft2Ioxw',
-        'thumbnailUrl': 'https://img.youtube.com/vi/zNudft2Ioxw/hqdefault.jpg',
-        'category': 'Meditation',
-        'durationSeconds': 900,
-        'isActive': true,
-        'order': 4,
-      },
-    ];
-
-    for (final v in meditationVideos) {
-      final docRef = _firestore
-          .collection('resources')
-          .doc('meditation')
-          .collection('videos')
-          .doc(v['id'] as String);
-      batch.set(docRef, {...v, 'createdAt': FieldValue.serverTimestamp()});
-    }
-
-    await batch.commit();
-  }
+  static const List<Map<String, Object>> _sampleVideos = [
+    {
+      'id': 'meditation_session_1',
+      'categoryKey': 'meditation',
+      'categoryLabel': 'Meditation',
+      'title': 'Gentle Meditation for Calm',
+      'description': 'A short calming meditation for emotional reset.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=inpok4MKVLM',
+      'durationSeconds': 310,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '5 min',
+    },
+    {
+      'id': 'therapy_session_1',
+      'categoryKey': 'therapy',
+      'categoryLabel': 'Therapy',
+      'title': 'CBT Basics for Tough Thoughts',
+      'description': 'Learn a simple CBT reframing structure.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=1vx8iUvfyCY',
+      'durationSeconds': 420,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '7 min',
+    },
+    {
+      'id': 'breathing_session_1',
+      'categoryKey': 'breathing',
+      'categoryLabel': 'Breathing',
+      'title': 'Box Breathing for Anxiety',
+      'description': 'Guided box breathing to reduce panic intensity.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=tEmt1Znux58',
+      'durationSeconds': 360,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '6 min',
+    },
+    {
+      'id': 'sleep_session_1',
+      'categoryKey': 'sleep',
+      'categoryLabel': 'Sleep',
+      'title': 'Night Wind-Down Routine',
+      'description': 'Simple sleep hygiene and night reset steps.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=aEqlQvczMJQ',
+      'durationSeconds': 480,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '8 min',
+    },
+    {
+      'id': 'focus_session_1',
+      'categoryKey': 'focus',
+      'categoryLabel': 'Focus',
+      'title': 'Focus Reset in 5 Minutes',
+      'description': 'Short routine to reduce distraction and regain focus.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=WPni755-Krg',
+      'durationSeconds': 300,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '5 min',
+    },
+    {
+      'id': 'self_motivation_session_1',
+      'categoryKey': 'self_motivation',
+      'categoryLabel': 'Self Motivation',
+      'title': 'Tiny Steps to Build Momentum',
+      'description': 'Motivation grows after action. Start with tiny steps.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=mgmVOuLgFB0',
+      'durationSeconds': 390,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '6.5 min',
+    },
+    {
+      'id': 'stress_session_1',
+      'categoryKey': 'stress',
+      'categoryLabel': 'Stress',
+      'title': 'Stress Reset During Busy Days',
+      'description': 'Quick stress reset for work and study pressure.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=hnpQrMqDoqE',
+      'durationSeconds': 360,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '6 min',
+    },
+    {
+      'id': 'wellness_session_1',
+      'categoryKey': 'wellness',
+      'categoryLabel': 'Wellness',
+      'title': 'Daily Emotional Wellness Habits',
+      'description': 'Build a gentle wellness routine you can sustain.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=ZToicYcHIOU',
+      'durationSeconds': 420,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '7 min',
+    },
+    {
+      'id': 'music_session_1',
+      'categoryKey': 'music',
+      'categoryLabel': 'Music',
+      'title': 'Soothing Music for Breathing',
+      'description': 'Use calming sound with paced breathing.',
+      'youtubeUrl': 'https://www.youtube.com/watch?v=lFcSrYw-ARY',
+      'durationSeconds': 600,
+      'order': 1,
+      'sessionNumber': 1,
+      'videoTime': '10 min',
+    },
+  ];
 }

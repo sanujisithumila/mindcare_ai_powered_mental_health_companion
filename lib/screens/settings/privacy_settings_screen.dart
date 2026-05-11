@@ -1,6 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 class PrivacySettingsScreen extends StatefulWidget {
   const PrivacySettingsScreen({super.key});
@@ -12,21 +20,27 @@ class PrivacySettingsScreen extends StatefulWidget {
 class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   static const _navy = Color(0xFF0E365E);
   static const _teal = Color(0xFF26A69A);
-
   static const _amber = Color(0xFFF4A261);
   static const _bg = Color(0xFFF8FAFF);
 
-  bool _profileVisible = false;
   bool _analyticsEnabled = true;
   bool _crashReports = true;
   bool _personalisedAi = true;
   bool _dataSharing = false;
   bool _loading = true;
+  bool _exporting = false;
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
+  }
+
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
   }
 
   Future<void> _loadSettings() async {
@@ -43,7 +57,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       final p = doc.data()?['privacySettings'] as Map<String, dynamic>? ?? {};
       if (mounted) {
         setState(() {
-          _profileVisible = p['profileVisible'] as bool? ?? false;
           _analyticsEnabled = p['analyticsEnabled'] as bool? ?? true;
           _crashReports = p['crashReports'] as bool? ?? true;
           _personalisedAi = p['personalisedAi'] as bool? ?? true;
@@ -62,7 +75,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     try {
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'privacySettings': {
-          'profileVisible': _profileVisible,
           'analyticsEnabled': _analyticsEnabled,
           'crashReports': _crashReports,
           'personalisedAi': _personalisedAi,
@@ -71,8 +83,15 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       }, SetOptions(merge: true));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Privacy settings saved'),
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'Privacy settings saved',
+              'පෞද්ගලිකත්ව සැකසුම් සුරකිණි',
+              'தனியுரிமை அமைப்புகள் சேமிக்கப்பட்டது',
+            ),
+          ),
           backgroundColor: _teal,
           behavior: SnackBarBehavior.floating,
         ),
@@ -80,13 +99,308 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     } catch (_) {}
   }
 
+  void _setAndPersist(VoidCallback mutate) {
+    setState(mutate);
+  }
+
+  Future<void> _downloadMyData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() => _exporting = true);
+    try {
+      final db = FirebaseFirestore.instance;
+      final uid = user.uid;
+
+      final userDoc = await db.collection('users').doc(uid).get();
+      final bookingsFuture = db
+          .collection('bookings')
+          .where('userId', isEqualTo: uid)
+          .get();
+      final notesFuture = db
+          .collection('session_notes')
+          .where('userId', isEqualTo: uid)
+          .get();
+      final feedbackFuture = db
+          .collection('feedback')
+          .where('userId', isEqualTo: uid)
+          .get();
+
+      final bookings = await bookingsFuture;
+      final notes = await notesFuture;
+      final feedback = await feedbackFuture;
+
+      int tsValue(Map<String, dynamic> data) {
+        final v = data['createdAt'] ?? data['updatedAt'] ?? data['timestamp'];
+        if (v is Timestamp) return v.millisecondsSinceEpoch;
+        if (v is DateTime) return v.millisecondsSinceEpoch;
+        return 0;
+      }
+
+      final bookingsDocs = [...bookings.docs]
+        ..sort((a, b) => tsValue(b.data()).compareTo(tsValue(a.data())));
+      final notesDocs = [...notes.docs]
+        ..sort((a, b) => tsValue(b.data()).compareTo(tsValue(a.data())));
+      final feedbackDocs = [...feedback.docs]
+        ..sort((a, b) => tsValue(b.data()).compareTo(tsValue(a.data())));
+
+      String fmtDate(dynamic value) {
+        if (value is Timestamp) {
+          return DateFormat('yyyy-MM-dd HH:mm').format(value.toDate());
+        }
+        if (value is DateTime) {
+          return DateFormat('yyyy-MM-dd HH:mm').format(value);
+        }
+        return '-';
+      }
+
+      String fmtBool(dynamic value) {
+        if (value is bool) return value ? 'Enabled' : 'Disabled';
+        return '-';
+      }
+
+      String fmtMoney(dynamic value) {
+        if (value is num) return 'LKR ${value.toStringAsFixed(0)}';
+        return '-';
+      }
+
+      String clean(dynamic value) {
+        if (value == null) return '-';
+        final text = value.toString().trim();
+        return text.isEmpty ? '-' : text;
+      }
+
+      String humanStatus(dynamic value) {
+        final s = value?.toString().trim().toLowerCase() ?? '';
+        if (s == 'confirmed') return 'Confirmed';
+        if (s == 'completed') return 'Completed';
+        if (s == 'cancelled') return 'Cancelled';
+        if (s.isEmpty) return '-';
+        return s[0].toUpperCase() + s.substring(1);
+      }
+
+      Directory dir;
+      final downloads = await getDownloadsDirectory();
+      if (downloads != null) {
+        dir = downloads;
+      } else if (Platform.isAndroid) {
+        dir = Directory('/storage/emulated/0/Download');
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      final filename =
+          'mindcare_data_export_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.pdf';
+      final file = File('${dir.path}/$filename');
+
+      final doc = pw.Document();
+      final userData = userDoc.data() ?? {};
+      final privacy =
+          (userData['privacySettings'] as Map<String, dynamic>?) ??
+          <String, dynamic>{};
+
+      final userName = clean(userData['fullName'] ?? userData['name']);
+      final phone = clean(userData['phone']);
+      final joinedOn = fmtDate(userData['createdAt']);
+
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (pdfContext) => [
+            pw.Text(
+              'MindCare Data Export',
+              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text('Exported At: ${DateTime.now().toIso8601String()}'),
+            pw.SizedBox(height: 14),
+            pw.Text(
+              'User Profile',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.Text('UID: $uid'),
+            pw.Text('Name: $userName'),
+            pw.Text('Email: ${user.email ?? '-'}'),
+            pw.Text('Phone: $phone'),
+            pw.Text('Joined On: $joinedOn'),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              'Privacy Settings',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.Text('Analytics: ${fmtBool(privacy['analyticsEnabled'])}'),
+            pw.Text('Crash Reports: ${fmtBool(privacy['crashReports'])}'),
+            pw.Text('Personalised AI: ${fmtBool(privacy['personalisedAi'])}'),
+            pw.Text(
+              'Data Sharing with Counsellors: ${fmtBool(privacy['dataSharing'])}',
+            ),
+            pw.SizedBox(height: 12),
+            pw.Text(
+              'Bookings (${bookingsDocs.length})',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            if (bookingsDocs.isEmpty)
+              pw.Text('- No bookings found.')
+            else
+              ...bookingsDocs.map((d) {
+                final b = d.data();
+                final counselor = clean(
+                  b['counselorName'] ?? b['counsellorName'],
+                );
+                final specialization = clean(
+                  b['counselorSpecialisation'] ?? b['counselorSpecialization'],
+                );
+                final sessionDate = fmtDate(b['sessionDate']);
+                final sessionTime = clean(b['sessionTime']);
+                final status = humanStatus(b['status']);
+                final fee = fmtMoney(b['sessionFee'] ?? b['amount']);
+                final payment = clean(
+                  b['paymentStatus'] ??
+                      b['paymentMethod'] ??
+                      b['paymentIntentId'],
+                );
+
+                return pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 8),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('- Counselor: $counselor'),
+                      pw.Text('  Specialization: $specialization'),
+                      pw.Text('  Session: $sessionDate at $sessionTime'),
+                      pw.Text('  Status: $status'),
+                      pw.Text('  Fee: $fee'),
+                      pw.Text('  Payment: $payment'),
+                    ],
+                  ),
+                );
+              }),
+            pw.SizedBox(height: 10),
+            pw.Text(
+              'Session Notes (${notesDocs.length})',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            if (notesDocs.isEmpty)
+              pw.Text('- No session notes found.')
+            else
+              ...notesDocs.map((d) {
+                final n = d.data();
+                final counselor = clean(
+                  n['counselorName'] ?? n['counsellorName'],
+                );
+                final note = clean(n['note'] ?? n['text']);
+                final created = fmtDate(n['createdAt'] ?? n['updatedAt']);
+                return pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 8),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('- Counselor: $counselor'),
+                      pw.Text('  Note: $note'),
+                      pw.Text('  Added On: $created'),
+                    ],
+                  ),
+                );
+              }),
+            pw.SizedBox(height: 10),
+            pw.Text(
+              'Feedback (${feedbackDocs.length})',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            if (feedbackDocs.isEmpty)
+              pw.Text('- No feedback found.')
+            else
+              ...feedbackDocs.map((d) {
+                final f = d.data();
+                final rating = clean(f['rating']);
+                final category = clean(f['category']);
+                final message = clean(f['message']);
+                final created = fmtDate(f['createdAt']);
+                return pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 8),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('- Category: $category'),
+                      pw.Text('  Rating: $rating/5'),
+                      pw.Text('  Message: $message'),
+                      pw.Text('  Submitted On: $created'),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      );
+
+      await file.writeAsBytes(await doc.save());
+
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'Data exported to: ${file.path}',
+              'දත්ත මෙතැනට අපනයනය කළා: ${file.path}',
+              'தரவு இங்கே ஏற்றுமதி செய்யப்பட்டது: ${file.path}',
+            ),
+          ),
+          backgroundColor: const Color(0xFF2E7D32),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: _t(context, 'Open PDF', 'PDF විවෘත කරන්න', 'PDF-ஐ திற'),
+            onPressed: () async {
+              final result = await OpenFilex.open(file.path);
+              if (!mounted || result.type == ResultType.done) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _t(
+                      context,
+                      'Could not open PDF. Please install a PDF viewer app.',
+                      'PDF විවෘත කළ නොහැක. කරුණාකර PDF viewer app එකක් ස්ථාපනය කරන්න.',
+                      'PDF-ஐ திறக்க முடியவில்லை. தயவுசெய்து PDF viewer app-ஐ நிறுவவும்.',
+                    ),
+                  ),
+                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'Could not export data: $e',
+              'දත්ත අපනයනය කළ නොහැක: $e',
+              'தரவை ஏற்றுமதி செய்ய முடியவில்லை: $e',
+            ),
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: _bg,
       body: CustomScrollView(
         slivers: [
-          _buildAppBar(),
+          _buildAppBar(l),
           if (_loading)
             const SliverFillRemaining(
               child: Center(child: CircularProgressIndicator(color: _teal)),
@@ -97,102 +411,165 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   _sectionHeader(
-                    Icons.person_outline_rounded,
-                    'Profile Visibility',
-                    _navy,
-                  ),
-                  const SizedBox(height: 8),
-                  _card([
-                    _toggle(
-                      'Public Profile',
-                      'Others can see your wellness streaks and mood badges',
-                      _profileVisible,
-                      (v) => setState(() => _profileVisible = v),
-                      Icons.public_rounded,
-                      _teal,
-                    ),
-                  ]),
-
-                  const SizedBox(height: 20),
-                  _sectionHeader(
                     Icons.analytics_outlined,
-                    'Data & Analytics',
+                    _t(
+                      context,
+                      'Data & Analytics',
+                      'දත්ත සහ විශ්ලේෂණ',
+                      'தரவு மற்றும் பகுப்பாய்வு',
+                    ),
                     _navy,
                   ),
                   const SizedBox(height: 8),
                   _card([
                     _toggle(
-                      'Analytics',
-                      'Help us improve MindCare with anonymous usage data',
+                      _t(context, 'Analytics', 'විශ්ලේෂණ', 'பகுப்பாய்வு'),
+                      _t(
+                        context,
+                        'Help us improve MindCare with anonymous usage data',
+                        'නාමරහිත භාවිත දත්ත සමඟ MindCare උසස් කිරීමට අපට උදව් කරන්න',
+                        'அடையாளமற்ற பயன்பாட்டு தரவால் MindCare-ஐ மேம்படுத்த உதவவும்',
+                      ),
                       _analyticsEnabled,
-                      (v) => setState(() => _analyticsEnabled = v),
+                      (v) => _setAndPersist(() => _analyticsEnabled = v),
                       Icons.bar_chart_rounded,
                       _teal,
                     ),
                     _divider(),
                     _toggle(
-                      'Crash Reports',
-                      'Automatically send crash reports to fix bugs faster',
+                      _t(
+                        context,
+                        'Crash Reports',
+                        'බිඳවැටීම් වාර්තා',
+                        'செயலிழப்பு அறிக்கைகள்',
+                      ),
+                      _t(
+                        context,
+                        'Automatically send crash reports to fix bugs faster',
+                        'දෝෂ ඉක්මනින් නිවැරදි කිරීමට බිඳවැටීම් වාර්තා ස්වයංක්‍රීයව යවන්න',
+                        'பிழைகளை விரைவில் சரிசெய்ய செயலிழப்பு அறிக்கைகளை தானாக அனுப்பவும்',
+                      ),
                       _crashReports,
-                      (v) => setState(() => _crashReports = v),
+                      (v) => _setAndPersist(() => _crashReports = v),
                       Icons.bug_report_outlined,
                       _amber,
                     ),
                     _divider(),
                     _toggle(
-                      'Personalised AI',
-                      'Use your journal & mood history to tailor AI responses',
+                      _t(
+                        context,
+                        'Personalised AI',
+                        'පුද්ගලීකරණ AI',
+                        'தனிப்பயன் AI',
+                      ),
+                      _t(
+                        context,
+                        'Use your journal and mood history to tailor AI responses',
+                        'AI පිළිතුරු අනුගත කිරීමට ඔබේ දිනපොත සහ මනෝභාව ඉතිහාසය භාවිත කරන්න',
+                        'AI பதில்களை உங்கள் ஜர்னல் மற்றும் மனநிலை வரலாற்றுடன் தனிப்பயனாக்கவும்',
+                      ),
                       _personalisedAi,
-                      (v) => setState(() => _personalisedAi = v),
+                      (v) => _setAndPersist(() => _personalisedAi = v),
                       Icons.psychology_outlined,
                       const Color(0xFF4A90E2),
                     ),
                     _divider(),
                     _toggle(
-                      'Data Sharing with Counsellors',
-                      'Share mood trends with your booked counsellors',
+                      _t(
+                        context,
+                        'Data Sharing with Counsellors',
+                        'උපදේශකයන් සමඟ දත්ත බෙදාගැනීම',
+                        'ஆலோசகர்களுடன் தரவு பகிர்வு',
+                      ),
+                      _t(
+                        context,
+                        'Share mood trends with your booked counsellors',
+                        'ඔබ වෙන්කරගත් උපදේශකයන් සමඟ මනෝභාව ප්‍රවණතා බෙදාගන්න',
+                        'நீங்கள் பதிவு செய்த ஆலோசகர்களுடன் மனநிலை போக்குகளை பகிரவும்',
+                      ),
                       _dataSharing,
-                      (v) => setState(() => _dataSharing = v),
+                      (v) => _setAndPersist(() => _dataSharing = v),
                       Icons.share_outlined,
                       Colors.orange,
                     ),
                   ]),
-
                   const SizedBox(height: 20),
                   _sectionHeader(
                     Icons.shield_outlined,
-                    'Your Data Rights',
+                    _t(
+                      context,
+                      'Your Data Rights',
+                      'ඔබගේ දත්ත හිමිකම්',
+                      'உங்கள் தரவு உரிமைகள்',
+                    ),
                     _navy,
                   ),
                   const SizedBox(height: 8),
                   _card([
                     _infoTile(
-                      'Download My Data',
-                      'Get a copy of all your MindCare data',
+                      _t(
+                        context,
+                        'Download My Data',
+                        'මගේ දත්ත බාගන්න',
+                        'என் தரவைப் பதிவிறக்கு',
+                      ),
+                      _t(
+                        context,
+                        'Get a copy of all your MindCare data',
+                        'ඔබගේ සියලු MindCare දත්ත පිටපතක් ලබාගන්න',
+                        'உங்கள் MindCare தரவின் முழு நகலைப் பெறுங்கள்',
+                      ),
                       Icons.download_outlined,
                       const Color(0xFF4A90E2),
-                      () => _showComingSoon('Data download'),
+                      _exporting ? null : _downloadMyData,
+                      trailingText: _exporting
+                          ? _t(
+                              context,
+                              'Exporting...',
+                              'අපනයනය වෙමින්...',
+                              'ஏற்றுமதி செய்கிறது...',
+                            )
+                          : null,
                     ),
                     _divider(),
                     _infoTile(
-                      'Privacy Policy',
-                      'Read how we handle your personal information',
+                      _t(
+                        context,
+                        'Privacy Policy',
+                        'පෞද්ගලිකතා ප්‍රතිපත්තිය',
+                        'தனியுரிமைக் கொள்கை',
+                      ),
+                      _t(
+                        context,
+                        'Read how we handle your personal information',
+                        'ඔබගේ පුද්ගලික තොරතුරු අපි හැසිරවන්නේ කෙසේද යන්න කියවන්න',
+                        'உங்கள் தனிப்பட்ட தகவலை எவ்வாறு கையாள்கிறோம் என்பதை படிக்கவும்',
+                      ),
                       Icons.policy_outlined,
                       _teal,
                       () => Navigator.pushNamed(context, '/privacy_policy'),
                     ),
                     _divider(),
                     _infoTile(
-                      'Terms of Service',
-                      'View terms and conditions',
+                      _t(
+                        context,
+                        'Terms of Service',
+                        'සේවා නියම',
+                        'சேவை விதிமுறைகள்',
+                      ),
+                      _t(
+                        context,
+                        'View terms and conditions',
+                        'නියම සහ කොන්දේසි බලන්න',
+                        'விதிமுறைகள் மற்றும் நிபந்தனைகளைப் பார்க்கவும்',
+                      ),
                       Icons.description_outlined,
                       _navy,
                       () => Navigator.pushNamed(context, '/terms_conditions'),
                     ),
                   ]),
-
                   const SizedBox(height: 28),
-                  _saveButton(),
+                  _saveButton(context),
                 ]),
               ),
             ),
@@ -201,43 +578,42 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     );
   }
 
-  Widget _buildAppBar() {
+  Widget _buildAppBar(AppLocalizations l) {
     return SliverAppBar(
       pinned: true,
+      clipBehavior: Clip.antiAlias,
       backgroundColor: _navy,
-      expandedHeight: 120,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
+      ),
+      expandedHeight: 76,
+      leadingWidth: 42,
+      titleSpacing: 0,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
         onPressed: () => Navigator.pop(context),
       ),
-      flexibleSpace: FlexibleSpaceBar(
-        titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
-        title: const Text(
+      title: Text(
+        _t(
+          context,
           'Privacy Settings',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          'පෞද්ගලිකත්ව සැකසුම්',
+          'தனியுரிமை அமைப்புகள்',
         ),
-        background: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [_navy, Color(0xFF1A5276)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 30, right: 20),
-              child: Icon(
-                Icons.lock_rounded,
-                size: 70,
-                color: Colors.white.withValues(alpha: 0.07),
-              ),
-            ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      flexibleSpace: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0E365E), Color(0xFF4A90E2)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
         ),
       ),
@@ -342,8 +718,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     String subtitle,
     IconData icon,
     Color iconColor,
-    VoidCallback onTap,
-  ) {
+    VoidCallback? onTap, {
+    String? trailingText,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -381,7 +758,17 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+            if (trailingText != null)
+              Text(
+                trailingText,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: _teal,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, color: Colors.grey),
           ],
         ),
       ),
@@ -395,7 +782,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     color: Color(0xFFEEEEEE),
   );
 
-  Widget _saveButton() {
+  Widget _saveButton(BuildContext context) {
     return GestureDetector(
       onTap: _saveSettings,
       child: Container(
@@ -412,14 +799,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
           ],
         ),
         alignment: Alignment.center,
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_rounded, color: Colors.white),
-            SizedBox(width: 8),
+            const Icon(Icons.check_rounded, color: Colors.white),
+            const SizedBox(width: 8),
             Text(
-              'Save Changes',
-              style: TextStyle(
+              _t(
+                context,
+                'Save Changes',
+                'වෙනස්කම් සුරකින්න',
+                'மாற்றங்களை சேமிக்க',
+              ),
+              style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
@@ -427,16 +819,6 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature coming soon'),
-        backgroundColor: _amber,
-        behavior: SnackBarBehavior.floating,
       ),
     );
   }

@@ -414,15 +414,17 @@ class _QuestionnaireDialogState extends State<QuestionnaireDialog> {
 
   Widget _buildNavigation(AppLocalizations localizations) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (_categoryIndex > 0 || _questionIndex > 0)
+        if (_categoryIndex > 0 || _questionIndex > 0) ...[
           TextButton.icon(
             onPressed: _goPrevious,
             icon: const Icon(Icons.chevron_left, size: 20),
             label: Text(localizations.previous),
             style: TextButton.styleFrom(foregroundColor: Colors.grey[600]),
           ),
-        const Spacer(),
+          const SizedBox(width: 12),
+        ],
         ElevatedButton(
           onPressed: _isSubmitting ? null : _goNext,
           style: ElevatedButton.styleFrom(

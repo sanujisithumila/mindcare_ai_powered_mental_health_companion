@@ -3,8 +3,115 @@ import 'package:flutter/material.dart';
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sections = [
+      (
+        _t(
+          context,
+          '1. Information We Collect',
+          '1. අපි එකතු කරන තොරතුරු',
+          '1. நாங்கள் சேகரிக்கும் தகவல்',
+        ),
+        _t(
+          context,
+          'We collect profile data, app usage, mood and session data needed to provide MindCare features.',
+          'MindCare විශේෂාංග ලබාදීමට අවශ්‍ය ප්‍රොෆයිල්, යෙදුම් භාවිතය, මනෝභාව සහ සැසි දත්ත එකතු කරමු.',
+          'MindCare அம்சங்களை வழங்க தேவையான சுயவிவரம், பயன்பாடு, மனநிலை மற்றும் அமர்வு தரவை சேகரிக்கிறோம்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '2. How We Use Data',
+          '2. දත්ත භාවිතා කරන ආකාරය',
+          '2. தரவு எப்படி பயன்படுத்தப்படுகிறது',
+        ),
+        _t(
+          context,
+          'Your data is used to personalize support, improve experience, and maintain security and reliability.',
+          'ඔබගේ දත්ත සහාය පුද්ගලීකරණය කිරීමට, අත්දැකීම වැඩිදියුණු කිරීමට සහ ආරක්ෂාව පවත්වා ගැනීමට භාවිතා කරයි.',
+          'உங்கள் தரவு ஆதரவை தனிப்பயனாக்க, அனுபவத்தை மேம்படுத்த மற்றும் பாதுகாப்பை பேண பயன்படுத்தப்படுகிறது.',
+        ),
+      ),
+      (
+        _t(context, '3. Data Sharing', '3. දත්ත බෙදාගැනීම', '3. தரவு பகிர்வு'),
+        _t(
+          context,
+          'We do not sell your personal data. Data is shared only with your consent or when required by law.',
+          'ඔබගේ පුද්ගලික දත්ත අපි විකුණන්නේ නැත. ඔබගේ අවසරයෙන් හෝ නීතියෙන් අවශ්‍ය වුවහොත් පමණක් බෙදාගනී.',
+          'உங்கள் தனிப்பட்ட தரவை நாங்கள் விற்கவில்லை. உங்கள் சம்மதம் அல்லது சட்டத் தேவைக்கே பகிரப்படும்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '4. Data Security',
+          '4. දත්ත ආරක්ෂාව',
+          '4. தரவு பாதுகாப்பு',
+        ),
+        _t(
+          context,
+          'MindCare uses secure infrastructure, access controls, and encryption where applicable.',
+          'MindCare ආරක්ෂිත යටිතල පහසුකම්, ප්‍රවේශ පාලන සහ අවශ්‍ය ස්ථානවල සංකේතනය භාවිතා කරයි.',
+          'MindCare பாதுகாப்பான கட்டமைப்பு, அணுகல் கட்டுப்பாடு மற்றும் தேவையான இடங்களில் குறியாக்கத்தை பயன்படுத்துகிறது.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '5. Data Retention',
+          '5. දත්ත රඳවා තබා ගැනීම',
+          '5. தரவு சேமிப்பு காலம்',
+        ),
+        _t(
+          context,
+          'We retain data while your account is active or as required for legal obligations.',
+          'ඔබගේ ගිණුම සක්‍රීයව ඇති තාක් හෝ නීතිමය අවශ්‍යතා සඳහා දත්ත රඳවා තබා ගනී.',
+          'உங்கள் கணக்கு செயலில் இருக்கும் காலம் அல்லது சட்டத் தேவைக்கு ஏற்ப தரவை வைத்திருப்போம்.',
+        ),
+      ),
+      (
+        _t(context, '6. Your Rights', '6. ඔබගේ හිමිකම්', '6. உங்கள் உரிமைகள்'),
+        _t(
+          context,
+          'You can request access, correction, export, or deletion of your data via app settings.',
+          'යෙදුම් සැකසුම් හරහා ඔබට දත්ත ප්‍රවේශය, සංශෝධනය, අපනයනය, හෝ මකාදැමීම ඉල්ලා සිටිය හැක.',
+          'பயன்பாட்டு அமைப்புகள் வழியாக உங்கள் தரவை அணுக, திருத்த, ஏற்றுமதி செய்ய அல்லது நீக்க கோரலாம்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '7. Policy Updates',
+          '7. ප්‍රතිපත්ති යාවත්කාලීන',
+          '7. கொள்கை புதுப்பிப்பு',
+        ),
+        _t(
+          context,
+          'This policy may be updated periodically. Continued use means acceptance of updates.',
+          'මෙම ප්‍රතිපත්තිය කාලයෙන් කාලයට යාවත්කාලීන විය හැක. දිගටම භාවිතා කිරීමෙන් වෙනස්කම් පිළිගනී.',
+          'இந்த கொள்கை காலந்தோறும் புதுப்பிக்கப்படலாம். தொடர்ந்த பயன்பாடு புதுப்பிப்பை ஏற்றதாகும்.',
+        ),
+      ),
+      (
+        _t(context, '8. Contact', '8. සම්බන්ධතා', '8. தொடர்புக்கு'),
+        _t(
+          context,
+          'For privacy concerns, contact support@mindcare.ai',
+          'පෞද්ගලිකත්ව ගැටළු සඳහා support@mindcare.ai වෙත සම්බන්ධ වන්න',
+          'தனியுரிமை தொடர்பான கேள்விகளுக்கு support@mindcare.ai ஐ தொடர்பு கொள்ளவும்',
+        ),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
@@ -14,148 +121,65 @@ class PrivacyPolicyScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF0E365E)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          "Privacy Policy",
-          style: TextStyle(
+        title: Text(
+          _t(
+            context,
+            'Privacy Policy',
+            'පෞද්ගලිකතා ප්‍රතිපත්තිය',
+            'தனியுரிமைக் கொள்கை',
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
             color: Color(0xFF0E365E),
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
         ),
-        centerTitle: true,
+        centerTitle: false,
       ),
-      body: SingleChildScrollView(
+      body: ListView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0E365E), Color(0xFF00BFA5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0E365E), Color(0xFF00BFA5)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              child: Row(
-                children: const [
-                  Icon(Icons.shield_outlined, color: Colors.white, size: 28),
-                  SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      "Your privacy and data security are our top priorities",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              _t(
+                context,
+                'Your privacy and data security are our priorities.',
+                'ඔබගේ පෞද්ගලිකත්වය සහ දත්ත ආරක්ෂාව අපගේ ප්‍රමුඛතාවයයි.',
+                'உங்கள் தனியுரிமை மற்றும் தரவு பாதுகாப்பு எங்களின் முன்னுரிமை.',
+              ),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 32),
-            _buildSection(
-              "1. Information We Collect",
-              "At MindCare, we collect information to provide you with personalized mental health services. The types of information we collect include:",
+          ),
+          const SizedBox(height: 22),
+          ...sections.map(
+            (s) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _section(s.$1, s.$2),
             ),
-            const SizedBox(height: 16),
-            _buildSubSection(
-              "Personal Information",
-              "• Name, email address, and phone number\n• Date of birth and demographic information\n• Profile picture (optional)\n• Emergency contact information",
-            ),
-            const SizedBox(height: 16),
-            _buildSubSection(
-              "Health Information",
-              "• Mood tracking data and mental health assessments\n• Chat conversations with our AI chatbot\n• Therapy session notes and progress reports\n• Medication tracking and adherence data",
-            ),
-            const SizedBox(height: 16),
-            _buildImportantNote(
-              "All health information is considered Protected Health Information under applicable privacy laws.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "2. How We Use Your Information",
-              "We use your information to:\n\n• Provide personalized mental health support\n• Analyze mood patterns and mental health trends\n• Connect you with appropriate mental health professionals\n• Send appointment reminders and notifications\n• Improve our AI algorithms and services\n• Ensure platform security and prevent fraud\n• Comply with legal obligations",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "3. Information Sharing",
-              "We do NOT sell your personal information. We may share your information only in the following circumstances:\n\n• With your consent\n• With licensed therapists you choose to consult\n• With emergency services if we believe you're in immediate danger\n• To comply with legal requirements or court orders\n• With service providers who assist in our operations (under strict confidentiality agreements)",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "4. Data Security",
-              "We implement industry-standard security measures:\n\n• End-to-end encryption for chat conversations\n• Secure data storage with encryption at rest\n• Regular security audits and penetration testing\n• Two-factor authentication options\n• Strict access controls for our staff\n• HIPAA-compliant infrastructure",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "5. Data Retention",
-              "We retain your information for as long as:\n\n• Your account is active\n• Required to provide you services\n• Necessary for legal or regulatory compliance\n• Required for dispute resolution\n\nYou can request deletion of your data at any time, subject to legal requirements.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "6. Your Rights",
-              "You have the right to:\n\n• Access your personal information\n• Correct inaccurate data\n• Request deletion of your data\n• Export your data\n• Opt-out of non-essential communications\n• Withdraw consent for data processing\n• File a complaint with data protection authorities",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "7. Cookies and Tracking",
-              "We use cookies and similar technologies to:\n\n• Remember your preferences\n• Analyze app usage and performance\n• Provide personalized content\n• Ensure security\n\nYou can manage cookie preferences in your device settings.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "8. Third-Party Services",
-              "Our app may contain links to third-party services. We are not responsible for the privacy practices of these external services. Please review their privacy policies before using them.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "9. Children's Privacy",
-              "Our service is not intended for children under 13. If you're between 13-18, you must have parental consent. We do not knowingly collect information from children under 13.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "10. International Users",
-              "Your information may be transferred and processed in countries other than your own. We ensure appropriate safeguards are in place for international data transfers.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "11. Changes to Privacy Policy",
-              "We may update this Privacy Policy from time to time. We will notify you of significant changes through:\n\n• In-app notifications\n• Email notifications\n• Notice on our website\n\nContinued use after changes constitutes acceptance.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "12. Contact Us",
-              "For privacy-related questions or concerns:\n\nEmail: privacy@mindcare.com\nPrivacy Officer: privacy.officer@mindcare.com\nMailing Address: [Your Company Address]\nWebsite: www.mindcare.com/privacy",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "13. Your Consent",
-              "By using MindCare, you consent to the collection and use of your information as described in this Privacy Policy.",
-            ),
-            const SizedBox(height: 32),
-            Center(
-              child: Text(
-                "Last Updated: February 2026",
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSection(String title, String content) {
+  Widget _section(String title, String content) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -173,42 +197,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0E365E),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            content,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.6,
-              color: Colors.grey.shade800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubSection(String title, String content) {
-    return Container(
-      margin: const EdgeInsets.only(left: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
               color: Color(0xFF0E365E),
             ),
           ),
@@ -217,37 +207,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
             content,
             style: TextStyle(
               fontSize: 14,
-              height: 1.6,
               color: Colors.grey.shade800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImportantNote(String content) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.amber.shade300, width: 1.5),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline, color: Colors.amber.shade800, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              content,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.amber.shade900,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-              ),
+              height: 1.5,
             ),
           ),
         ],

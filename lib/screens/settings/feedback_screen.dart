@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -23,22 +23,31 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   bool _loading = false;
   bool _submitted = false;
 
-  static const List<String> _categories = [
-    'General',
-    'AI Chatbot',
-    'Booking',
-    'Journal',
-    'Tracking',
-    'Bug Report',
-    'Feature Request',
+  bool get _isTamil => Localizations.localeOf(context).languageCode == 'ta';
+
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  List<String> get _categories => [
+    _t('General', 'සාමාන්‍ය', 'பொது'),
+    _t('AI Chatbot', 'AI චැට්බොට්', 'AI உரையாடல்'),
+    _t('Booking', 'වෙන්කරවා ගැනීම', 'முன்பதிவு'),
+    _t('Journal', 'දිනපොත', 'ஜர்னல்'),
+    _t('Tracking', 'අනුගමනය', 'கண்காணிப்பு'),
+    _t('Bug Report', 'දෝෂ වාර්තාව', 'பிழை அறிக்கை'),
+    _t('Feature Request', 'විශේෂාංග ඉල්ලීම', 'அம்ச கோரிக்கை'),
   ];
 
-  static const List<_RatingLabel> _ratings = [
-    _RatingLabel(1, '😞', 'Poor'),
-    _RatingLabel(2, '😐', 'Fair'),
-    _RatingLabel(3, '🙂', 'Good'),
-    _RatingLabel(4, '😊', 'Great'),
-    _RatingLabel(5, '🤩', 'Amazing'),
+  List<_RatingLabel> get _ratings => [
+    _RatingLabel(1, '😞', _t('Poor', 'දුර්වල', 'மோசம்')),
+    _RatingLabel(2, '😐', _t('Fair', 'සාමාන්‍ය', 'சராசரி')),
+    _RatingLabel(3, '🙂', _t('Good', 'හොඳ', 'நன்று')),
+    _RatingLabel(4, '😊', _t('Great', 'ඉතා හොඳ', 'மிக நல்லது')),
+    _RatingLabel(5, '🤩', _t('Amazing', 'විශිෂ්ට', 'அற்புதம்')),
   ];
 
   @override
@@ -51,8 +60,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_rating == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please rate your experience'),
+        SnackBar(
+          content: Text(
+            _t(
+              'Please rate your experience',
+              'ඔබගේ අත්දැකීම ඇගයීමට ලක් කරන්න',
+              'உங்கள் அனுபவத்தை மதிப்பிடவும்',
+            ),
+          ),
           backgroundColor: _amber,
           behavior: SnackBarBehavior.floating,
         ),
@@ -81,8 +96,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to send feedback. Please try again.'),
+        SnackBar(
+          content: Text(
+            _t(
+              'Failed to send feedback. Please try again.',
+              'ප්‍රතිපෝෂණය යැවීම අසාර්ථකයි. නැවත උත්සාහ කරන්න.',
+              'பின்னூட்டம் அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+            ),
+          ),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),
@@ -98,8 +119,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
+            clipBehavior: Clip.antiAlias,
             backgroundColor: _navy,
-            expandedHeight: 120,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(44)),
+            ),
+            expandedHeight: 76,
+            leadingWidth: 42,
+            titleSpacing: 0,
             leading: IconButton(
               icon: const Icon(
                 Icons.arrow_back_ios_new_rounded,
@@ -107,39 +134,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               onPressed: () => Navigator.pop(context),
             ),
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
-              title: const Text(
+            title: Text(
+              _t(
                 'Share Feedback',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
+                'ප්‍රතිපෝෂණය බෙදාගන්න',
+                'பின்னூட்டத்தை பகிருங்கள்',
               ),
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [_navy, Color(0xFFF4A261)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 28, right: 20),
-                    child: Icon(
-                      Icons.feedback_rounded,
-                      size: 70,
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            flexibleSpace: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_navy, Color(0xFFF4A261)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
             ),
           ),
-
           SliverToBoxAdapter(child: _submitted ? _successView() : _formView()),
         ],
       ),
@@ -166,9 +184,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Thank you!',
-            style: TextStyle(
+          Text(
+            _t('Thank you!', 'ස්තූතියි!', 'நன்றி!'),
+            style: const TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
               color: _navy,
@@ -176,7 +194,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Your feedback helps us make MindCare better for everyone.',
+            _t(
+              'Your feedback helps us make MindCare better for everyone.',
+              'ඔබගේ ප්‍රතිපෝෂණය MindCare සියලු දෙනාටම වඩා හොඳ කිරීමට උපකාරී වේ.',
+              'உங்கள் பின்னூட்டம் MindCare-ஐ அனைவருக்கும் மேம்படுத்த உதவுகிறது.',
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -195,9 +217,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,
-              child: const Text(
-                'Go Back',
-                style: TextStyle(
+              child: Text(
+                _t('Go Back', 'ආපසු යන්න', 'திரும்பிச் செல்ல'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                 ),
@@ -217,23 +239,28 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Rating
             _sectionLabel(
               Icons.star_outline_rounded,
-              'How would you rate MindCare?',
+              _t(
+                'How would you rate MindCare?',
+                'MindCare ඔබ ඇගයීමට ලක් කරන්නේ කෙසේද?',
+                'MindCare-ஐ நீங்கள் எப்படி மதிப்பிடுகிறீர்கள்?',
+              ),
               _navy,
             ),
             const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
               children: _ratings
                   .map(
                     (r) => GestureDetector(
                       onTap: () => setState(() => _rating = r.value),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        width: 58,
-                        height: 68,
+                        width: _isTamil ? 54 : 58,
+                        height: _isTamil ? 72 : 68,
                         decoration: BoxDecoration(
                           color: _rating == r.value
                               ? _amber.withValues(alpha: 0.15)
@@ -245,13 +272,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 : Colors.grey.shade200,
                             width: _rating == r.value ? 2 : 1,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _navy.withValues(alpha: 0.04),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -261,10 +281,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             Text(
                               r.label,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: _isTamil ? 9 : 10,
                                 color: Colors.grey[600],
                                 fontWeight: FontWeight.w500,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -273,9 +295,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   )
                   .toList(),
             ),
-
             const SizedBox(height: 24),
-            _sectionLabel(Icons.category_outlined, 'Category', _navy),
+            _sectionLabel(
+              Icons.category_outlined,
+              _t('Category', 'ප්‍රවර්ගය', 'வகை'),
+              _navy,
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
@@ -317,20 +342,29 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   )
                   .toList(),
             ),
-
             const SizedBox(height: 24),
-            _sectionLabel(Icons.message_outlined, 'Your Message', _navy),
+            _sectionLabel(
+              Icons.message_outlined,
+              _t('Your Message', 'ඔබගේ පණිවිඩය', 'உங்கள் செய்தி'),
+              _navy,
+            ),
             const SizedBox(height: 10),
             TextFormField(
               controller: _messageCtrl,
               maxLines: 5,
-              style: const TextStyle(fontSize: 14, color: _navy),
               validator: (v) => (v == null || v.trim().length < 10)
-                  ? 'Please write at least 10 characters'
+                  ? _t(
+                      'Please write at least 10 characters',
+                      'අවම වශයෙන් අක්ෂර 10ක් ලියන්න',
+                      'குறைந்தது 10 எழுத்துகள் எழுதவும்',
+                    )
                   : null,
               decoration: InputDecoration(
-                hintText:
-                    'Tell us what you think, what you love, or what can be better...',
+                hintText: _t(
+                  'Tell us what you think, what you love, or what can be better...',
+                  'ඔබ සිතන දේ, ඔබ කැමති දේ, හෝ වැඩිදියුණු කළ හැකි දේ කියන්න...',
+                  'நீங்கள் நினைப்பது, விருப்பமானது, மேம்படுத்த வேண்டியது என்ன என்பதை சொல்லுங்கள்...',
+                ),
                 hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
                 filled: true,
                 fillColor: Colors.white,
@@ -347,13 +381,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   borderRadius: BorderRadius.circular(14),
                   borderSide: const BorderSide(color: _teal, width: 1.5),
                 ),
-                errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Colors.red),
-                ),
               ),
             ),
-
             const SizedBox(height: 28),
             GestureDetector(
               onTap: _loading ? null : _submit,
@@ -366,15 +395,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         : [_navy, _teal],
                   ),
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: _loading
-                      ? []
-                      : [
-                          BoxShadow(
-                            color: _navy.withValues(alpha: 0.3),
-                            blurRadius: 12,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
                 ),
                 alignment: Alignment.center,
                 child: _loading
@@ -386,14 +406,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           strokeWidth: 2.5,
                         ),
                       )
-                    : const Row(
+                    : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.send_rounded, color: Colors.white),
-                          SizedBox(width: 8),
+                          const Icon(Icons.send_rounded, color: Colors.white),
+                          const SizedBox(width: 8),
                           Text(
-                            'Send Feedback',
-                            style: TextStyle(
+                            _t(
+                              'Send Feedback',
+                              'ප්‍රතිපෝෂණය යවන්න',
+                              'பின்னூட்டத்தை அனுப்பு',
+                            ),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 16,

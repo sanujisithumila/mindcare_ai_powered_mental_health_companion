@@ -3,8 +3,120 @@ import 'package:flutter/material.dart';
 class TermsAndConditionsScreen extends StatelessWidget {
   const TermsAndConditionsScreen({super.key});
 
+  String _t(BuildContext context, String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sections = [
+      (
+        _t(
+          context,
+          '1. Acceptance of Terms',
+          '1. නියම පිළිගැනීම',
+          '1. விதிமுறைகள் ஏற்றுக்கொள்வது',
+        ),
+        _t(
+          context,
+          'By using MindCare, you agree to these terms. If you do not agree, please stop using the app.',
+          'MindCare භාවිතයෙන් ඔබ මෙම නියමවලට එකඟ වේ. එකඟ නොවන්නේ නම් යෙදුම භාවිතා කිරීම නවත්වන්න.',
+          'MindCare-ஐ பயன்படுத்துவதன் மூலம் இந்த விதிமுறைகளை ஏற்கிறீர்கள். ஏற்கவில்லை என்றால் பயன்பாட்டை நிறுத்தவும்.',
+        ),
+      ),
+      (
+        _t(context, '2. Service Scope', '2. සේවා පරාසය', '2. சேவை வரம்பு'),
+        _t(
+          context,
+          'MindCare offers AI support, mood tracking, counselling booking, and wellness tools. It supports care and does not replace licensed professionals.',
+          'MindCare මඟින් AI සහාය, මනෝභාව අනුවර්තනය, උපදේශන වෙන්කිරීම් සහ සුවතා මෙවලම් සපයයි. එය වෘත්තීය ප්‍රතිකාරයට විකල්පයක් නොවේ.',
+          'MindCare AI ஆதரவு, மனநிலை கண்காணிப்பு, ஆலோசனை முன்பதிவு மற்றும் நலன் கருவிகளை வழங்குகிறது. இது தொழில்முறை சிகிச்சைக்கு மாற்றாகாது.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '3. Medical Disclaimer',
+          '3. වෛද්‍ය වගකීම් විය හැකි සීමාව',
+          '3. மருத்துவ மறுப்பு',
+        ),
+        _t(
+          context,
+          'MindCare is not emergency medical care. In crisis, contact local emergency services or a trusted crisis helpline immediately.',
+          'MindCare හදිසි වෛද්‍ය සේවාවක් නොවේ. හදිසි අවස්ථාවකදී ඔබගේ ප්‍රදේශීය හදිසි සේවා හෝ උපකාර අංකයක් වහාම අමතන්න.',
+          'MindCare அவசர மருத்துவ சேவை அல்ல. அவசரநிலையில் உள்ளூர் அவசர சேவை அல்லது நம்பகமான உதவி எண்ணை உடனே தொடர்பு கொள்ளவும்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '4. Accounts and Security',
+          '4. ගිණුම් සහ ආරක්ෂාව',
+          '4. கணக்கு மற்றும் பாதுகாப்பு',
+        ),
+        _t(
+          context,
+          'You are responsible for account credentials and activity in your account. Keep your login details private.',
+          'ඔබගේ ගිණුම් තොරතුරු සහ ගිණුමේ ක්‍රියාකාරකම් සඳහා ඔබ වගකිව යුතුය. පිවිසුම් තොරතුරු රහසිගතව තබා ගන්න.',
+          'உங்கள் கணக்கு நுழைவு விவரங்கள் மற்றும் கணக்கில் நடக்கும் செயல்களுக்கு நீங்கள் பொறுப்பானவர். உங்கள் உள்நுழைவு தகவலை பாதுகாக்கவும்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '5. Acceptable Use',
+          '5. භාවිතා කිරීමේ නීති',
+          '5. ஏற்றுக்கொள்ளத்தக்க பயன்பாடு',
+        ),
+        _t(
+          context,
+          'Do not misuse the app, attempt unauthorized access, or use the service for harmful or illegal activity.',
+          'යෙදුම අපයෝජනය නොකරන්න, අවසර නොමැති පිවිසුම් උත්සාහ නොකරන්න, හානිකර හෝ නීතිවිරෝධී කටයුතු සඳහා භාවිතා නොකරන්න.',
+          'பயன்பாட்டை தவறாக பயன்படுத்தாதீர்கள், அனுமதியற்ற அணுகலை முயற்சிக்காதீர்கள், தீங்கு விளைவிக்கும் அல்லது சட்டவிரோத செயல்களுக்கு பயன்படுத்தாதீர்கள்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '6. Termination',
+          '6. සේවය නවතා දැමීම',
+          '6. சேவை நிறுத்தம்',
+        ),
+        _t(
+          context,
+          'We may suspend accounts that violate these terms. You can also stop using the service at any time.',
+          'මෙම නියම උල්ලංඝනය කරන ගිණුම් අපි අත්හිටුවිය හැක. ඔබට ඕනෑම වේලාවක සේවාව නතර කළ හැක.',
+          'இந்த விதிமுறைகளை மீறும் கணக்குகளை நாங்கள் நிறுத்தலாம். நீங்கள் எப்போது வேண்டுமானாலும் சேவையை நிறுத்தலாம்.',
+        ),
+      ),
+      (
+        _t(
+          context,
+          '7. Changes to Terms',
+          '7. නියම වෙනස්කම්',
+          '7. விதிமுறை மாற்றங்கள்',
+        ),
+        _t(
+          context,
+          'We may update these terms from time to time. Continued use means you accept updated terms.',
+          'අපි කාලයෙන් කාලයට මෙම නියම යාවත්කාලීන කළ හැක. දිගටම භාවිතා කිරීමෙන් යාවත්කාලීන නියම පිළිගනී.',
+          'இந்த விதிமுறைகள் காலந்தோறும் புதுப்பிக்கப்படலாம். தொடர்ந்த பயன்பாடு புதுப்பிக்கப்பட்ட விதிகளை ஏற்றதாகும்.',
+        ),
+      ),
+      (
+        _t(context, '8. Contact', '8. සම්බන්ධ වන්න', '8. தொடர்புக்கு'),
+        _t(
+          context,
+          'For terms-related questions, contact support@mindcare.ai',
+          'නියම පිළිබඳ ප්‍රශ්න සඳහා support@mindcare.ai වෙත සම්බන්ධ වන්න',
+          'விதிமுறைகள் தொடர்பான கேள்விகளுக்கு support@mindcare.ai ஐ தொடர்பு கொள்ளவும்',
+        ),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
@@ -14,134 +126,65 @@ class TermsAndConditionsScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF0E365E)),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          "Terms & Conditions",
-          style: TextStyle(
+        title: Text(
+          _t(
+            context,
+            'Terms & Conditions',
+            'නියම සහ කොන්දේසි',
+            'விதிமுறைகள் மற்றும் நிபந்தனைகள்',
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
             color: Color(0xFF0E365E),
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
         ),
-        centerTitle: true,
+        centerTitle: false,
       ),
-      body: SingleChildScrollView(
+      body: ListView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0E365E), Color(0xFF00BFA5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0E365E), Color(0xFF00BFA5)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              child: Row(
-                children: const [
-                  Icon(Icons.info_outline, color: Colors.white, size: 28),
-                  SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      "Please read these terms carefully before using MindCare",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              _t(
+                context,
+                'Please read these terms carefully before using MindCare.',
+                'MindCare භාවිතයට පෙර මෙම නියම සැලකිල්ලෙන් කියවන්න.',
+                'MindCare பயன்படுத்தும் முன் இந்த விதிமுறைகளை கவனமாக படிக்கவும்.',
+              ),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 32),
-            _buildSection(
-              "1. Acceptance of Terms",
-              "By downloading, installing, or using the MindCare application ('App'), you agree to be bound by these Terms and Conditions ('Terms'). If you do not agree to these Terms, please do not use our App.\n\nThese Terms constitute a legally binding agreement between you and MindCare regarding your use of our mental health services and platform.",
+          ),
+          const SizedBox(height: 22),
+          ...sections.map(
+            (s) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _section(s.$1, s.$2),
             ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "2. Description of Service",
-              "MindCare provides digital mental health services including but not limited to:\n\n• AI-powered mental health assessments\n• Mood tracking and analysis\n• Therapeutic exercises and interventions\n• Emergency resources and crisis support\n• Connection to licensed mental health professionals\n\nOur services are designed to complement, not replace, professional mental health care.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "3. User Eligibility",
-              "You must be at least 13 years old to use this App. Users under 18 must have parental or guardian consent. By using the App, you represent that you meet these age requirements.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "4. User Account and Security",
-              "You are responsible for:\n\n• Maintaining the confidentiality of your account credentials\n• All activities that occur under your account\n• Notifying us immediately of any unauthorized access\n• Ensuring the accuracy of your account information",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "5. Privacy and Data Protection",
-              "Your privacy is important to us. Please review our Privacy Policy to understand how we collect, use, and protect your personal and health information. All health information is treated as Protected Health Information under applicable laws.",
-            ),
-            const SizedBox(height: 24),
-            _buildWarningSection(
-              "6. Limitations of Service",
-              "MindCare is NOT a substitute for professional medical advice, diagnosis, or treatment. If you are experiencing a mental health crisis, please:\n\n• Call emergency services (911)\n• Contact a crisis hotline\n• Visit your nearest emergency room\n\nOur AI-powered tools are designed to provide support and guidance but cannot replace licensed mental health professionals.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "7. User Conduct",
-              "You agree NOT to:\n\n• Use the App for any illegal purposes\n• Harass, abuse, or harm others\n• Share false or misleading information\n• Attempt to breach our security measures\n• Reverse engineer or modify the App\n• Use the App in any way that could damage our services",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "8. Intellectual Property",
-              "All content, features, and functionality of the App, including but not limited to text, graphics, logos, and software, are owned by MindCare and protected by copyright, trademark, and other intellectual property laws.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "9. Termination",
-              "We reserve the right to suspend or terminate your account if you violate these Terms. You may also terminate your account at any time by contacting us or using the in-app settings.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "10. Disclaimer of Warranties",
-              "The App is provided 'as is' without warranties of any kind. We do not guarantee that the App will be error-free, secure, or continuously available.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "11. Limitation of Liability",
-              "To the maximum extent permitted by law, MindCare shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the App.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "12. Changes to Terms",
-              "We may modify these Terms at any time. We will notify you of significant changes through the App or via email. Continued use of the App after changes constitutes acceptance of the modified Terms.",
-            ),
-            const SizedBox(height: 24),
-            _buildSection(
-              "13. Contact Information",
-              "For questions about these Terms, please contact us at:\n\nEmail: support@mindcare.com\nWebsite: www.mindcare.com",
-            ),
-            const SizedBox(height: 32),
-            Center(
-              child: Text(
-                "Last Updated: February 2026",
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSection(String title, String content) {
+  Widget _section(String title, String content) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -159,63 +202,18 @@ class TermsAndConditionsScreen extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
               color: Color(0xFF0E365E),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             content,
             style: TextStyle(
-              fontSize: 15,
-              height: 1.6,
+              fontSize: 14,
               color: Colors.grey.shade800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWarningSection(String title, String content) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.shade200, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                color: Colors.red.shade700,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red.shade900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            content,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.6,
-              color: Colors.red.shade900,
+              height: 1.5,
             ),
           ),
         ],

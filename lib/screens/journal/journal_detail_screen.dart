@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/journal_service.dart';
 
 // ============================================================================
@@ -25,6 +26,13 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
   void initState() {
     super.initState();
     _journal = widget.journal;
+  }
+
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
   }
 
   String _moodEmoji(int mood) {
@@ -65,19 +73,26 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Entry'),
-        content: const Text(
-          'This entry will be permanently deleted. Continue?',
+        title: Text(_t('Delete Entry', 'සටහන මකන්න', 'பதிவை நீக்கு')),
+        content: Text(
+          _t(
+            'This entry will be permanently deleted. Continue?',
+            'මෙම සටහන ස්ථිරව මැකේ. ඉදිරියට යන්නද?',
+            'இந்த பதிவு நிரந்தரமாக நீக்கப்படும். தொடரவா?',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context)!.cancel),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+            child: Text(
+              _t('Delete', 'මකන්න', 'நீக்கு'),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -156,7 +171,11 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
                           Expanded(
                             child: Text(
                               _journal.title.isEmpty
-                                  ? 'Untitled Entry'
+                                  ? _t(
+                                      'Untitled Entry',
+                                      'ශීර්ෂය නැති සටහන',
+                                      'தலைப்பில்லா பதிவு',
+                                    )
                                   : _journal.title,
                               style: const TextStyle(
                                 color: Colors.white,
@@ -172,6 +191,7 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
                       Text(
                         DateFormat(
                           'EEEE, MMMM d, y  •  h:mm a',
+                          Localizations.localeOf(context).toLanguageTag(),
                         ).format(_journal.createdAt),
                         style: const TextStyle(
                           color: Colors.white70,
@@ -272,8 +292,8 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'AI Insight',
+                                Text(
+                                  _t('AI Insight', 'AI අවබෝධය', 'AI பார்வை'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
@@ -301,8 +321,12 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
                   if (emotion != null &&
                       emotion.detectedKeywords.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    const Text(
-                      'DETECTED FEELINGS',
+                    Text(
+                      _t(
+                        'DETECTED FEELINGS',
+                        'හඳුනාගත් හැඟීම්',
+                        'கண்டறியப்பட்ட உணர்வுகள்',
+                      ),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -349,7 +373,13 @@ class _JournalDetailScreenState extends State<JournalDetailScreen> {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       icon: const Text('🤖', style: TextStyle(fontSize: 16)),
-                      label: const Text('Discuss with MindCare AI'),
+                      label: Text(
+                        _t(
+                          'Discuss with MindCare AI',
+                          'MindCare AI සමඟ සාකච්ඡා කරන්න',
+                          'MindCare AI உடன் பேசவும்',
+                        ),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _tealDark,
                         foregroundColor: Colors.white,

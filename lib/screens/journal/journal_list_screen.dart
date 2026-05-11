@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/journal_service.dart';
 import 'journal_detail_screen.dart';
 import 'write_journal_screen.dart';
@@ -119,6 +120,7 @@ class _JournalListScreenState extends State<JournalListScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9F9),
       appBar: AppBar(
@@ -130,14 +132,14 @@ class _JournalListScreenState extends State<JournalListScreen>
                 controller: _searchCtrl,
                 autofocus: true,
                 style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  hintText: 'Search entries…',
+                decoration: InputDecoration(
+                  hintText: l.searchEntriesHint,
                   hintStyle: TextStyle(color: Colors.white60),
                   border: InputBorder.none,
                 ),
               )
-            : const Text(
-                'My Journal',
+            : Text(
+                l.myJournalTitle,
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
         actions: [
@@ -173,17 +175,17 @@ class _JournalListScreenState extends State<JournalListScreen>
                   ),
               ],
             ),
-            tooltip: 'Filter by mood',
+            tooltip: l.filterByMood,
             onSelected: (val) {
               setState(() => _selectedMood = val);
               _applyFilters();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: null, child: Text('All moods')),
+              PopupMenuItem(value: null, child: Text(l.allMoodsLabel)),
               for (int i = 5; i >= 1; i--)
                 PopupMenuItem(
                   value: i,
-                  child: Text('${_moodEmoji(i)} Mood $i'),
+                  child: Text('${_moodEmoji(i)} ${l.moodLabel} $i'),
                 ),
             ],
           ),
@@ -193,10 +195,10 @@ class _JournalListScreenState extends State<JournalListScreen>
           indicatorColor: Colors.white,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
-          tabs: const [
-            Tab(text: 'All'),
-            Tab(text: 'Favourites'),
-            Tab(text: 'This Week'),
+          tabs: [
+            Tab(text: l.all),
+            Tab(text: l.favouritesLabel),
+            Tab(text: l.thisWeek),
           ],
         ),
       ),
@@ -216,7 +218,10 @@ class _JournalListScreenState extends State<JournalListScreen>
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _tealDark,
         icon: const Icon(Icons.edit_rounded, color: Colors.white),
-        label: const Text('New Entry', style: TextStyle(color: Colors.white)),
+        label: Text(
+          l.newEntryLabel,
+          style: const TextStyle(color: Colors.white),
+        ),
         onPressed: () async {
           await Navigator.push(
             context,
@@ -240,7 +245,7 @@ class _JournalListScreenState extends State<JournalListScreen>
           ),
           const SizedBox(height: 16),
           Text(
-            'No entries found',
+            AppLocalizations.of(context)!.noEntriesFound,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -249,7 +254,7 @@ class _JournalListScreenState extends State<JournalListScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Start writing to track your emotional journey.',
+            AppLocalizations.of(context)!.startWritingJourneyPrompt,
             style: TextStyle(color: Colors.grey.shade400, fontSize: 13),
           ),
         ],
@@ -314,7 +319,7 @@ class _JournalListScreenState extends State<JournalListScreen>
                           children: [
                             Text(
                               journal.title.isEmpty
-                                  ? 'Untitled Entry'
+                                  ? AppLocalizations.of(context)!.untitledEntry
                                   : journal.title,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
@@ -327,6 +332,7 @@ class _JournalListScreenState extends State<JournalListScreen>
                             Text(
                               DateFormat(
                                 'EEE, MMM d  •  h:mm a',
+                                Localizations.localeOf(context).toLanguageTag(),
                               ).format(journal.createdAt),
                               style: TextStyle(
                                 fontSize: 11,

@@ -48,7 +48,7 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A1628),
+      backgroundColor: const Color(0xFFFFFCF5),
       body: FutureBuilder<List<VideoModel>>(
         future: _future,
         builder: (context, snapshot) {
@@ -157,8 +157,15 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E2A38),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0E365E).withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -173,6 +180,12 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
                       width: 110,
                       height: 80,
                       fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.low,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return _thumb();
+                      },
                       errorBuilder: (_, __, ___) => _thumb(),
                     )
                   : _thumb(),
@@ -197,9 +210,11 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      video.title,
+                      video.localizedTitle(
+                        Localizations.localeOf(context).languageCode,
+                      ),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF0E365E),
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
@@ -208,10 +223,19 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${(video.durationSeconds / 60).round()} min',
+                      _displayVideoTime(video),
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
+                        color: const Color(0xFF607D8B),
                         fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Session ${video.sessionNumber}',
+                      style: TextStyle(
+                        color: _teal,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -235,7 +259,9 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
                     },
                     child: Icon(
                       isFav ? Icons.favorite : Icons.favorite_border,
-                      color: isFav ? Colors.redAccent : Colors.white54,
+                      color: isFav
+                          ? const Color(0xFFFF5D73)
+                          : const Color(0xFF8FA2B5),
                       size: 20,
                     ),
                   ),
@@ -244,7 +270,7 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
                     onTap: () => _showVideoInfo(context, video),
                     child: const Icon(
                       Icons.info_outline,
-                      color: Colors.white54,
+                      color: Color(0xFF8FA2B5),
                       size: 20,
                     ),
                   ),
@@ -282,7 +308,9 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              video.title,
+              video.localizedTitle(
+                Localizations.localeOf(context).languageCode,
+              ),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -291,7 +319,9 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              video.description,
+              video.localizedDescription(
+                Localizations.localeOf(context).languageCode,
+              ),
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.65),
                 fontSize: 14,
@@ -337,7 +367,7 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
   Widget _thumb() => Container(
     width: 110,
     height: 80,
-    color: const Color(0xFF1E3A4A),
+    color: const Color(0xFFE2EEF3),
     child: Icon(widget.icon, color: _teal.withValues(alpha: 0.6), size: 32),
   );
 
@@ -346,14 +376,25 @@ class _DynamicPlaylistScreenState extends State<DynamicPlaylistScreen> {
       padding: const EdgeInsets.only(top: 80),
       child: Column(
         children: [
-          Icon(widget.icon, size: 64, color: Colors.white24),
+          Icon(widget.icon, size: 64, color: const Color(0xFF9BB1BF)),
           const SizedBox(height: 16),
           Text(
             'No ${widget.title.toLowerCase()} yet',
-            style: const TextStyle(color: Colors.white54, fontSize: 16),
+            style: const TextStyle(color: Color(0xFF6F8595), fontSize: 16),
           ),
         ],
       ),
     ),
   );
+
+  String _displayVideoTime(VideoModel video) {
+    final raw = video.videoTime.trim();
+    if (raw.isNotEmpty) {
+      final numeric = int.tryParse(raw);
+      if (numeric != null) return '$numeric mins';
+      if (raw.toLowerCase().contains('min')) return raw;
+      return '$raw mins';
+    }
+    return '${(video.durationSeconds / 60).round()} mins';
+  }
 }

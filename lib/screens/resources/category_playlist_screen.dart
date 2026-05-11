@@ -61,7 +61,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: const Color(0xFFFFFCF5),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('resources')
@@ -74,9 +74,8 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
           if (snapshot.hasData) {
             for (var doc in snapshot.data!.docs) {
               try {
-                videos.add(
-                  VideoModel.fromMap(doc.data() as Map<String, dynamic>),
-                );
+                final data = doc.data() as Map<String, dynamic>;
+                videos.add(VideoModel.fromMap({'docId': doc.id, ...data}));
               } catch (_) {}
             }
             videos.sort((a, b) {
@@ -89,7 +88,9 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
           }
 
           // Build a map: order → videoId for reverse lookup
-          final orderToId = {for (final v in videos) v.order: v.id};
+          final orderToId = {
+            for (final v in videos) VideoService.resolveSessionOrder(v): v.id,
+          };
 
           return CustomScrollView(
             physics: const BouncingScrollPhysics(),
@@ -101,7 +102,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                 sliver: snapshot.connectionState == ConnectionState.waiting
                     ? SliverToBoxAdapter(child: _buildLoading())
                     : videos.isEmpty
@@ -125,6 +126,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
     final completionRate = count == 0
         ? 0
         : ((completedCount / count) * 100).round();
+    final headerImage = _imageForCategoryKey(widget.categoryKey);
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -135,6 +137,30 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
       ),
       child: Stack(
         children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(0),
+              child: Image.asset(
+                headerImage,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.black.withValues(alpha: 0.2),
+                  ],
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                ),
+              ),
+            ),
+          ),
           Positioned.fill(
             child: CustomPaint(painter: _BirdsSilhouettePainter()),
           ),
@@ -212,26 +238,6 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 40,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Text(
-                      'GUIDED PATH',
-                      style: TextStyle(
-                        color: _dark,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -249,8 +255,10 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
     final isFav = _favorites.contains(video.id);
 
     // A video is locked if its order > 1 AND the previous video hasn't been watched
+    final sessionOrder = VideoService.resolveSessionOrder(video);
     final bool isLocked =
-        video.order > 1 && !_completedIds.contains(orderToId[video.order - 1]);
+        sessionOrder > 1 &&
+        !_completedIds.contains(orderToId[sessionOrder - 1]);
 
     return GestureDetector(
       onTap: isLocked
@@ -261,7 +269,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                     'Watch at least 80% of the previous session to unlock this one.',
                     style: TextStyle(color: Color(0xFF0E365E)),
                   ),
-                  backgroundColor: const Color(0xFFE8F5F3),
+                  backgroundColor: const Color(0xFFF2C94C),
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -284,10 +292,18 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: isLocked
-                  ? const Color(0xFF141E2A)
-                  : const Color(0xFF1E2A38),
+              color: isLocked ? const Color(0xFFF1F5F9) : Colors.white,
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: widget.cardColor.withValues(alpha: 0.22),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0E365E).withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -302,9 +318,16 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                       video.resolvedThumbnailUrl.isNotEmpty
                           ? Image.network(
                               video.resolvedThumbnailUrl,
-                              width: 110,
+                              width: 92,
                               height: 80,
                               fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              filterQuality: FilterQuality.low,
+                              loadingBuilder:
+                                  (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return _thumbPlaceholder();
+                                  },
                               errorBuilder: (_, __, ___) => _thumbPlaceholder(),
                             )
                           : _thumbPlaceholder(),
@@ -348,10 +371,12 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          video.title,
+                          video.localizedTitle(
+                            Localizations.localeOf(context).languageCode,
+                          ),
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
+                            color: Color(0xFF0E365E),
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
                           maxLines: 2,
@@ -359,10 +384,19 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          video.formattedDuration,
+                          _displayVideoTime(video),
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: const Color(0xFF607D8B),
                             fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Session ${video.sessionNumber}',
+                          style: TextStyle(
+                            color: widget.cardColor,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -388,7 +422,9 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                         },
                         child: Icon(
                           isFav ? Icons.favorite : Icons.favorite_border,
-                          color: isFav ? Colors.redAccent : Colors.white54,
+                          color: isFav
+                              ? const Color(0xFFFF5D73)
+                              : const Color(0xFF8FA2B5),
                           size: 20,
                         ),
                       ),
@@ -397,7 +433,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                         onTap: () => _showVideoInfo(context, video),
                         child: const Icon(
                           Icons.info_outline,
-                          color: Colors.white54,
+                          color: Color(0xFF8FA2B5),
                           size: 20,
                         ),
                       ),
@@ -411,23 +447,51 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
           if (isLocked)
             Positioned.fill(
               child: Container(
-                margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
+                  color: Colors.black.withValues(alpha: 0.34),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.lock_rounded, color: Colors.white70, size: 30),
-                    SizedBox(height: 6),
-                    Text(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0E365E).withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.lock_rounded,
+                            color: Colors.white,
+                            size: 13,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Locked',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
                       'Watch previous video\nto unlock',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        height: 1.4,
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -442,7 +506,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
   void _showVideoInfo(BuildContext context, VideoModel video) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF152232),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -457,7 +521,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: const Color(0xFFD8E2EA),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -466,7 +530,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
             Text(
               video.title,
               style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFF0E365E),
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -475,7 +539,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
             Text(
               video.description,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.65),
+                color: const Color(0xFF4A6577),
                 fontSize: 14,
                 height: 1.5,
               ),
@@ -487,7 +551,7 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
                 const SizedBox(width: 8),
                 _infoBadge(
                   '${(video.durationSeconds / 60).round()} min',
-                  Colors.white54,
+                  const Color(0xFF6E8799),
                 ),
               ],
             ),
@@ -520,10 +584,10 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
     return Container(
       width: 110,
       height: 80,
-      color: const Color(0xFF1E3A4A),
+      color: const Color(0xFFE2EEF3),
       child: Icon(
         widget.categoryIcon,
-        color: _teal.withValues(alpha: 0.6),
+        color: _teal.withValues(alpha: 0.75),
         size: 32,
       ),
     );
@@ -541,15 +605,51 @@ class _CategoryPlaylistScreenState extends State<CategoryPlaylistScreen> {
       padding: const EdgeInsets.only(top: 80),
       child: Column(
         children: [
-          Icon(widget.categoryIcon, size: 64, color: Colors.white24),
+          Icon(widget.categoryIcon, size: 64, color: const Color(0xFF9BB1BF)),
           const SizedBox(height: 16),
           Text(
             'No ${widget.category} videos yet',
-            style: const TextStyle(color: Colors.white54, fontSize: 16),
+            style: const TextStyle(color: Color(0xFF6F8595), fontSize: 16),
           ),
         ],
       ),
     );
+  }
+
+  String _displayVideoTime(VideoModel video) {
+    final raw = video.videoTime.trim();
+    if (raw.isNotEmpty) {
+      final numeric = int.tryParse(raw);
+      if (numeric != null) return '$numeric mins';
+      if (raw.toLowerCase().contains('min')) return raw;
+      return '$raw mins';
+    }
+    return '${(video.durationSeconds / 60).round()} mins';
+  }
+
+  String _imageForCategoryKey(String key) {
+    switch (key) {
+      case 'meditation':
+        return 'assets/images/Meditation.jpeg';
+      case 'therapy':
+        return 'assets/images/Therapy.jpeg';
+      case 'breathing':
+        return 'assets/images/Breathing.jpeg';
+      case 'sleep':
+        return 'assets/images/Sleep.jpeg';
+      case 'focus':
+        return 'assets/images/Focus.jpeg';
+      case 'self_motivation':
+        return 'assets/images/Self Motivation.jpeg';
+      case 'stress':
+        return 'assets/images/Stress.jpeg';
+      case 'wellness':
+        return 'assets/images/Wellness.jpeg';
+      case 'music':
+        return 'assets/images/Music.jpeg';
+      default:
+        return 'assets/images/Wellness.jpeg';
+    }
   }
 }
 

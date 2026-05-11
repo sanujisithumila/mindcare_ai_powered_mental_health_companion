@@ -9,34 +9,42 @@ class ProgressScreen extends StatefulWidget {
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  static const Color _primaryBlue = Color(0xFF0E365E);
-  static const Color _accentGreen = Color(0xFF00BFA5);
-  static const Color _midBlue = Color(0xFF0D4F6B);
+  static const Color _primaryBlue = Color(0xFF1F6E5A);
+  static const Color _accentGreen = Color(0xFF4DAA8A);
 
   Map<String, dynamic> _stats = {};
   bool _isLoading = true;
 
-  /// Milestone definitions: (label, requiredCount, icon)
-  static const List<_Milestone> _milestones = [
-    _Milestone('First Step', 1, Icons.emoji_events_rounded, Color(0xFF00BFA5)),
+  List<_Milestone> _milestones() => [
     _Milestone(
-      'Getting Started',
+      _t('First Step', 'පළමු පියවර', 'முதல் படி'),
+      1,
+      Icons.emoji_events_rounded,
+      const Color(0xFF00BFA5),
+    ),
+    _Milestone(
+      _t('Getting Started', 'ආරම්භය', 'தொடக்கம்'),
       3,
       Icons.local_fire_department_rounded,
-      Color(0xFF26A69A),
+      const Color(0xFF26A69A),
     ),
     _Milestone(
-      'Halfway There',
+      _t('Halfway There', 'අඩක් සම්පූර්ණයි', 'அரைநிலை முடிந்தது'),
       5,
       Icons.military_tech_rounded,
-      Color(0xFF1976D2),
+      const Color(0xFF1976D2),
     ),
-    _Milestone('Almost Done', 8, Icons.stars_rounded, Color(0xFF7B1FA2)),
     _Milestone(
-      'Master',
+      _t('Almost Done', 'ආසන්නව සම්පූර්ණයි', 'கிட்டத்தட்ட முடிந்தது'),
+      8,
+      Icons.stars_rounded,
+      const Color(0xFF7B1FA2),
+    ),
+    _Milestone(
+      _t('Master', 'ප්‍රවීණ', 'மாஸ்டர்'),
       10,
       Icons.workspace_premium_rounded,
-      Color(0xFFE65100),
+      const Color(0xFFE65100),
     ),
   ];
 
@@ -44,6 +52,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
   }
 
   Future<void> _loadData() async {
@@ -61,17 +76,33 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final int watched = _stats['totalVideosWatched'] ?? 0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFFFFCF5),
       appBar: AppBar(
-        backgroundColor: _primaryBlue,
+        backgroundColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_primaryBlue, Color(0xFF4A90E2)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+          ),
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+        ),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Your Progress',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        title: Text(
+          _t('Your Progress', 'ඔබගේ ප්‍රගතිය', 'உங்கள் முன்னேற்றம்'),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       body: _isLoading
@@ -105,8 +136,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Your Statistics',
+        Text(
+          _t('Your Statistics', 'ඔබගේ සංඛ්‍යාත', 'உங்கள் புள்ளிவிவரங்கள்'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -117,14 +148,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
         Row(
           children: [
             _buildStatCard(
-              'Videos Watched',
-              '${_stats['totalVideosWatched'] ?? 0}',
+              _t('Total Plays', 'මුළු වාදන', 'மொத்த இயக்கங்கள்'),
+              '${_stats['totalWatchCount'] ?? 0}',
               Icons.play_circle_outline,
               const Color(0xFF4A90E2),
             ),
             const SizedBox(width: 12),
             _buildStatCard(
-              'Completed',
+              _t('Completed', 'සම්පූර්ණයි', 'முடிந்தது'),
               '${_stats['totalCompleted'] ?? 0}',
               Icons.check_circle_outline,
               _accentGreen,
@@ -135,16 +166,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
         Row(
           children: [
             _buildStatCard(
-              'Watch Time',
-              '${_stats['totalWatchTimeMinutes'] ?? 0} min',
-              Icons.timer_outlined,
+              _t('In Progress', 'දැනට සිදුවෙයි', 'நடைபெறுகிறது'),
+              '${_stats['inProgressVideos'] ?? 0}',
+              Icons.pending_actions_rounded,
               const Color(0xFF26A69A),
             ),
             const SizedBox(width: 12),
             _buildStatCard(
-              'Completion Rate',
-              '${_stats['completionRate'] ?? 0}%',
-              Icons.trending_up,
+              _t('Watch Time', 'නැරඹූ කාලය', 'பார்வை நேரம்'),
+              '${_stats['totalWatchTimeMinutes'] ?? 0} ${_t('min', 'මිනි', 'நிமி')}',
+              Icons.timer_outlined,
               const Color(0xFFFF6B6B),
             ),
           ],
@@ -213,17 +244,45 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final String subtitle;
 
     if (watched == 0) {
-      title = '🔥 Start your journey!';
-      subtitle = 'Watch your first video to begin your wellness path.';
+      title = _t(
+        'Start your journey!',
+        'ඔබගේ ගමන ආරම්භ කරන්න!',
+        'உங்கள் பயணத்தை தொடங்குங்கள்!',
+      );
+      subtitle = _t(
+        'Watch your first video to begin your wellness path.',
+        'ඔබගේ සුවය ගමන ආරම්භ කිරීමට පළමු වීඩියෝව නරඹන්න.',
+        'உங்கள் நலப்பயணத்தை தொடங்க முதல் வீடியோவை பார்க்கவும்.',
+      );
     } else if (watched < 3) {
-      title = '💪 Great start!';
-      subtitle = 'Keep going — you\'re building a healthy habit!';
+      title = _t('Great start!', 'හොඳ ආරම්භයක්!', 'சிறந்த தொடக்கம்!');
+      subtitle = _t(
+        'Keep going - you are building a healthy habit!',
+        'දිගටම කරගෙන යන්න - ඔබ සෞඛ්‍ය සම්පන්න පුරුද්දක් ගොඩනගනවා!',
+        'தொடருங்கள் - நீங்கள் நல்ல பழக்கத்தை உருவாக்குகிறீர்கள்!',
+      );
     } else if (watched < 8) {
-      title = '🚀 You\'re on a roll!';
-      subtitle = 'Watch more videos to unlock the next milestone.';
+      title = _t(
+        'You are on a roll!',
+        'ඔබ හොඳ ගමනක!',
+        'நீங்கள் சிறப்பாக செல்கிறீர்கள்!',
+      );
+      subtitle = _t(
+        'Watch more videos to unlock the next milestone.',
+        'ඊළඟ සන්ධිස්ථානය අගුලු ඇරීමට තවත් වීඩියෝ නරඹන්න.',
+        'அடுத்த இலக்கை திறக்க மேலும் வீடியோக்களை பார்க்கவும்.',
+      );
     } else {
-      title = '🏆 Outstanding progress!';
-      subtitle = 'You\'re a true MindCare wellness champion!';
+      title = _t(
+        'Outstanding progress!',
+        'විශිෂ්ට ප්‍රගතියක්!',
+        'அற்புதமான முன்னேற்றம்!',
+      );
+      subtitle = _t(
+        'You are a true MindCare wellness champion!',
+        'ඔබ සැබෑ MindCare සුවතා වීරයෙක්!',
+        'நீங்கள் உண்மையான MindCare நல சாம்பியன்!',
+      );
     }
 
     return Container(
@@ -231,7 +290,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [_primaryBlue, _midBlue, Color(0xFF00897B)],
+          colors: [_primaryBlue, Color(0xFF4A90E2)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -295,8 +354,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Milestones',
+        Text(
+          _t('Milestones', 'සන්ධිස්ථාන', 'இலக்குகள்'),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -304,19 +363,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        ..._milestones.asMap().entries.map((entry) {
+        ..._milestones().asMap().entries.map((entry) {
           final idx = entry.key;
           final m = entry.value;
           final isUnlocked = watched >= m.required;
           final isNext =
               !isUnlocked &&
-              (idx == 0 || watched >= _milestones[idx - 1].required);
+              (idx == 0 || watched >= _milestones()[idx - 1].required);
           return _buildMilestoneRow(
             m,
             isUnlocked,
             isNext,
             watched,
-            idx == _milestones.length - 1,
+            idx == _milestones().length - 1,
           );
         }),
       ],
@@ -351,7 +410,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
           ],
           border: isUnlocked
-              ? Border.all(color: milestone.color.withValues(alpha: 0.4), width: 1.5)
+              ? Border.all(
+                  color: milestone.color.withValues(alpha: 0.4),
+                  width: 1.5,
+                )
               : isNext
               ? Border.all(color: _accentGreen.withValues(alpha: 0.3))
               : Border.all(color: Colors.grey.withValues(alpha: 0.15)),
@@ -406,7 +468,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'Unlocked',
+                            _t('Unlocked', 'අගුලු ඇරී ඇත', 'திறக்கப்பட்டது'),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -416,7 +478,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         )
                       else
                         Text(
-                          '${milestone.required} videos',
+                          '${milestone.required} ${_t('videos', 'වීඩියෝ', 'வீடியோக்கள்')}',
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.grey[500],
@@ -440,8 +502,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     const SizedBox(height: 4),
                     Text(
                       isNext
-                          ? '$watched/${milestone.required} videos watched'
-                          : 'Complete previous milestone first',
+                          ? '$watched/${milestone.required} ${_t('videos watched', 'වීඩියෝ නැරඹූවා', 'வீடியோக்கள் பார்க்கப்பட்டது')}'
+                          : _t(
+                              'Complete previous milestone first',
+                              'පළමුව පෙර සන්ධිස්ථානය සම්පූර්ණ කරන්න',
+                              'முதலில் முந்தைய இலக்கை முடிக்கவும்',
+                            ),
                       style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                     ),
                   ],

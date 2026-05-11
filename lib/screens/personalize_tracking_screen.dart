@@ -1,8 +1,7 @@
-﻿import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
-// â”€â”€â”€ Data model â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class TrackerItem {
   final String id;
   final String title;
@@ -10,7 +9,6 @@ class TrackerItem {
   final IconData icon;
   final Color iconColor;
   final Color iconBg;
-  final bool isSuggested;
   bool isSelected;
 
   TrackerItem({
@@ -20,7 +18,6 @@ class TrackerItem {
     required this.icon,
     required this.iconColor,
     required this.iconBg,
-    this.isSuggested = false,
     required this.isSelected,
   });
 
@@ -31,12 +28,10 @@ class TrackerItem {
     icon: icon,
     iconColor: iconColor,
     iconBg: iconBg,
-    isSuggested: isSuggested,
     isSelected: isSelected ?? this.isSelected,
   );
 }
 
-// â”€â”€â”€ Widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class PersonalizeTrackingScreen extends StatefulWidget {
   const PersonalizeTrackingScreen({super.key});
 
@@ -46,212 +41,42 @@ class PersonalizeTrackingScreen extends StatefulWidget {
 }
 
 class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
-  static const Color _navy = Color(0xFF0E365E);
-  static const Color _teal = Color(0xFF26A69A);
-  static const Color _bg = Color(0xFFF8FAFF);
+  static const Color _gold = Color(0xFFF2C66F);
+  static const Color _sage = Color(0xFFB9D8B3);
+  static const Color _bg = Color(0xFFFFFCF5);
 
   final TextEditingController _searchController = TextEditingController();
   bool _isSaving = false;
 
-  final List<TrackerItem> _allTrackers = [
-    TrackerItem(
-      id: 'mood',
-      title: 'Mood Tracker',
-      description: 'Track your emotional state daily',
-      icon: Icons.mood_rounded,
-      iconColor: Color(0xFF26A69A),
-      iconBg: Color(0xFFE8F5F3),
-      isSuggested: true,
-      isSelected: true,
-    ),
-    TrackerItem(
-      id: 'sleep',
-      title: 'Sleep Hours',
-      description: 'Track your daily sleep duration',
-      icon: Icons.bedtime_rounded,
-      iconColor: Color(0xFF5C7CFA),
-      iconBg: Color(0xFFF0F0FF),
-      isSuggested: true,
-      isSelected: true,
-    ),
-    TrackerItem(
-      id: 'stress',
-      title: 'Stress Level',
-      description: 'Rate your stress on a scale of 1–10',
-      icon: Icons.self_improvement_rounded,
-      iconColor: Color(0xFFE57373),
-      iconBg: Color(0xFFFFEEEE),
-      isSuggested: true,
-      isSelected: true,
-    ),
-    TrackerItem(
-      id: 'water',
-      title: 'Water Intake',
-      description: 'Track daily hydration goals',
-      icon: Icons.local_drink_rounded,
-      iconColor: Color(0xFF4A90E2),
-      iconBg: Color(0xFFEBF3FD),
-      isSelected: false,
-    ),
-    TrackerItem(
-      id: 'exercise',
-      title: 'Exercise',
-      description: 'Log your physical activity',
-      icon: Icons.directions_run_rounded,
-      iconColor: Color(0xFF4CAF50),
-      iconBg: Color(0xFFE8F5E9),
-      isSelected: false,
-    ),
-    TrackerItem(
-      id: 'journal',
-      title: 'Journal Entry',
-      description: 'Write about your thoughts',
-      icon: Icons.edit_note_rounded,
-      iconColor: Color(0xFFF4A261),
-      iconBg: Color(0xFFFFF4EC),
-      isSelected: false,
-    ),
-    TrackerItem(
-      id: 'meditation',
-      title: 'Meditation',
-      description: 'Track your mindfulness practice',
-      icon: Icons.spa_rounded,
-      iconColor: Color(0xFF9C6EFA),
-      iconBg: Color(0xFFF3EEFF),
-      isSelected: false,
-    ),
-    TrackerItem(
-      id: 'nutrition',
-      title: 'Nutrition',
-      description: 'Track daily meals & nutrition',
-      icon: Icons.restaurant_rounded,
-      iconColor: Color(0xFFE76F51),
-      iconBg: Color(0xFFFFF1EC),
-      isSelected: false,
-    ),
-  ];
+  List<TrackerItem> _allTrackers = [];
+  String? _lastLocaleCode;
+  bool _loadedSaved = false;
 
-  // Home screen widget items
-  final List<_WidgetItem> _widgetItems = [
-    _WidgetItem(
-      id: 'sleep_widget',
-      title: 'Sleep Tracker',
-      subtitle: 'Shows tonight\'s goal',
-      icon: Icons.bedtime_rounded,
-      iconColor: Color(0xFF5C7CFA),
-      bgColor: Color(0xFFF0F0FF),
-      isActive: true,
-    ),
-    _WidgetItem(
-      id: 'hydration_widget',
-      title: 'Hydration Tracker',
-      subtitle: 'Daily water intake ring',
-      icon: Icons.water_drop_rounded,
-      iconColor: Color(0xFF4A90E2),
-      bgColor: Color(0xFFEBF3FD),
-      isActive: false,
-    ),
-    _WidgetItem(
-      id: 'mood_trend',
-      title: 'Mood Trend',
-      subtitle: 'Weekly mood graph',
-      icon: Icons.show_chart_rounded,
-      iconColor: Color(0xFF26A69A),
-      bgColor: Color(0xFFE8F5F3),
-      isActive: true,
-    ),
-  ];
-
-  // Load saved tracker preferences from Firestore on init
   @override
   void initState() {
     super.initState();
-    _loadSavedTrackers();
   }
 
-  Future<void> _loadSavedTrackers() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      if (!doc.exists) return;
-      final savedIds = List<String>.from(doc.data()?['activeTrackers'] ?? []);
-      if (savedIds.isEmpty) return;
-      if (mounted) {
-        setState(() {
-          for (int i = 0; i < _allTrackers.length; i++) {
-            _allTrackers[i] = _allTrackers[i].copyWith(
-              isSelected: savedIds.contains(_allTrackers[i].id),
-            );
-          }
-        });
-      }
-    } catch (_) {}
-  }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final localeCode = Localizations.localeOf(context).languageCode;
+    if (_lastLocaleCode == localeCode) return;
 
-  List<TrackerItem> get _selectedTrackers =>
-      _allTrackers.where((t) => t.isSelected).toList();
+    final previouslySelected = _allTrackers
+        .where((t) => t.isSelected)
+        .map((t) => t.id)
+        .toSet();
 
-  List<TrackerItem> get _filteredTrackers {
-    final q = _searchController.text.toLowerCase();
-    if (q.isEmpty) return _allTrackers;
-    return _allTrackers
-        .where(
-          (t) =>
-              t.title.toLowerCase().contains(q) ||
-              t.description.toLowerCase().contains(q),
-        )
-        .toList();
-  }
+    _allTrackers = _buildTrackers(selectedIds: previouslySelected);
+    _lastLocaleCode = localeCode;
 
-  void _toggle(TrackerItem tracker) {
-    setState(() {
-      final idx = _allTrackers.indexWhere((t) => t.id == tracker.id);
-      if (idx != -1) {
-        _allTrackers[idx] = tracker.copyWith(isSelected: !tracker.isSelected);
-      }
-    });
-  }
-
-  void _reorder(int oldIndex, int newIndex) {
-    if (oldIndex < newIndex) newIndex -= 1;
-    setState(() {
-      final sel = _selectedTrackers;
-      final item = sel.removeAt(oldIndex);
-      sel.insert(newIndex, item);
-      // Reflect reorder in _allTrackers
-      for (final t in sel) {
-        final idx = _allTrackers.indexWhere((a) => a.id == t.id);
-        if (idx != -1) _allTrackers[idx] = t;
-      }
-    });
-  }
-
-  void _save() async {
-    setState(() => _isSaving = true);
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid != null) {
-      final activeIds = _selectedTrackers.map((t) => t.id).toList();
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'activeTrackers': activeIds,
-        }, SetOptions(merge: true));
-      } catch (_) {}
+    if (!_loadedSaved) {
+      _loadedSaved = true;
+      _loadSavedTrackers();
+    } else {
+      setState(() {});
     }
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Preferences saved!'),
-        backgroundColor: _teal,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-    Navigator.pop(context);
   }
 
   @override
@@ -260,105 +85,271 @@ class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
     super.dispose();
   }
 
+  Future<void> _loadSavedTrackers() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+      if (!doc.exists) return;
+
+      final savedIds = List<String>.from(
+        doc.data()?['activeTrackers'] ?? const [],
+      );
+      if (savedIds.isEmpty) return;
+
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _allTrackers.length; i++) {
+          _allTrackers[i] = _allTrackers[i].copyWith(
+            isSelected: savedIds.contains(_allTrackers[i].id),
+          );
+        }
+      });
+    } catch (_) {}
+  }
+
+  List<TrackerItem> get _selectedTrackers =>
+      _allTrackers.where((t) => t.isSelected).toList();
+
+  List<TrackerItem> get _availableTrackers {
+    final q = _searchController.text.trim().toLowerCase();
+    return _allTrackers.where((t) {
+      if (t.isSelected) return false;
+      if (q.isEmpty) return true;
+      return t.title.toLowerCase().contains(q) ||
+          t.description.toLowerCase().contains(q);
+    }).toList();
+  }
+
+  String _t(String en, String si, String ta) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') return si;
+    if (code == 'ta') return ta;
+    return en;
+  }
+
+  List<TrackerItem> _buildTrackers({Set<String>? selectedIds}) {
+    final selected = selectedIds ?? {'sleep', 'power', 'water'};
+    return [
+      TrackerItem(
+        id: 'sleep',
+        title: _t('Sleep', 'නින්ද', 'தூக்கம்'),
+        description: _t(
+          'Track your sleep duration',
+          'ඔබේ නිදාගන්නා කාලය අනුගමනය කරන්න',
+          'உங்கள் தூக்க காலத்தை கண்காணிக்கவும்',
+        ),
+        icon: Icons.bedtime_rounded,
+        iconColor: const Color(0xFF5C7CFA),
+        iconBg: const Color(0xFFF0F0FF),
+        isSelected: selected.contains('sleep'),
+      ),
+      TrackerItem(
+        id: 'power',
+        title: _t('Power', 'ශක්තිය', 'சக்தி'),
+        description: _t(
+          'Track your daily energy level',
+          'ඔබේ දෛනික ශක්ති මට්ටම අනුගමනය කරන්න',
+          'உங்கள் தினசரி சக்தி நிலையை கண்காணிக்கவும்',
+        ),
+        icon: Icons.bolt_rounded,
+        iconColor: const Color(0xFFF4A261),
+        iconBg: const Color(0xFFFFF2E7),
+        isSelected: selected.contains('power'),
+      ),
+      TrackerItem(
+        id: 'water',
+        title: _t('Water Intake', 'ජලය පානය', 'நீர் உட்கொள்வது'),
+        description: _t(
+          'Track your hydration during the day',
+          'දිනයේදී ඔබේ ජලය ගන්නා ආකාරය අනුගමනය කරන්න',
+          'நாளில் உங்கள் நீர் உட்கொள்ளலை கண்காணிக்கவும்',
+        ),
+        icon: Icons.local_drink_rounded,
+        iconColor: const Color(0xFF4A90E2),
+        iconBg: const Color(0xFFEBF3FD),
+        isSelected: selected.contains('water'),
+      ),
+      TrackerItem(
+        id: 'exercise',
+        title: _t('Exercise', 'ව්‍යායාම', 'உடற்பயிற்சி'),
+        description: _t(
+          'Track active minutes',
+          'ක්‍රියාකාරී මිනිත්තු අනුගමනය කරන්න',
+          'செயல்பாட்டில் உள்ள நிமிடங்களை கண்காணிக்கவும்',
+        ),
+        icon: Icons.directions_run_rounded,
+        iconColor: const Color(0xFF4CAF50),
+        iconBg: const Color(0xFFE8F5E9),
+        isSelected: selected.contains('exercise'),
+      ),
+      TrackerItem(
+        id: 'meditation',
+        title: _t('Meditation', 'භාවනා', 'தியானம்'),
+        description: _t(
+          'Track mindful minutes',
+          'සිතන මිනිත්තු අනුගමනය කරන්න',
+          'மனதிற்கேற்ப நிமிடங்களை கண்காணிக்கவும்',
+        ),
+        icon: Icons.spa_rounded,
+        iconColor: const Color(0xFF26A69A),
+        iconBg: const Color(0xFFE8F5F3),
+        isSelected: selected.contains('meditation'),
+      ),
+      TrackerItem(
+        id: 'nutrition',
+        title: _t('Nutrition', 'පෝෂණය', 'ஊட்டச்சத்து'),
+        description: _t(
+          'Track meal quality each day',
+          'දිනපතා ආහාර ගුණාත්මකත්වය අනුගමනය කරන්න',
+          'தினமும் உணவின் தரத்தை கண்காணிக்கவும்',
+        ),
+        icon: Icons.restaurant_rounded,
+        iconColor: const Color(0xFF8E7CC3),
+        iconBg: const Color(0xFFF2EDFA),
+        isSelected: selected.contains('nutrition'),
+      ),
+    ];
+  }
+
+  void _setSelected(String id, bool selected) {
+    final index = _allTrackers.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+    setState(() {
+      _allTrackers[index] = _allTrackers[index].copyWith(isSelected: selected);
+    });
+  }
+
+  void _reorderActive(int oldIndex, int newIndex) {
+    if (oldIndex < newIndex) newIndex -= 1;
+    final selected = _selectedTrackers;
+    final item = selected.removeAt(oldIndex);
+    selected.insert(newIndex, item);
+
+    setState(() {
+      for (final tracker in selected) {
+        final idx = _allTrackers.indexWhere((t) => t.id == tracker.id);
+        if (idx != -1) {
+          _allTrackers.removeAt(idx);
+        }
+      }
+      _allTrackers.insertAll(
+        0,
+        selected.map((e) => e.copyWith(isSelected: true)),
+      );
+    });
+  }
+
+  Future<void> _save() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    setState(() => _isSaving = true);
+    final activeIds = _selectedTrackers.map((e) => e.id).toList();
+
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'activeTrackers': activeIds,
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              'Could not save tracker setup. Please try again.',
+              'ට්‍රැකර් සැකසුම සුරකින නොහැකි විය. නැවත උත්සාහ කරන්න.',
+              'கண்காணிப்பு அமைப்பை சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+            ),
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
       body: Column(
         children: [
-          // â”€â”€ Gradient header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [_navy, _teal],
+                colors: [_gold, _sage],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(20),
+                bottomRight: Radius.circular(20),
               ),
             ),
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         IconButton(
+                          onPressed: () => Navigator.pop(context),
                           icon: const Icon(
                             Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white,
-                            size: 20,
+                            color: Color(0xFF5D4A1F),
+                            size: 18,
                           ),
-                          onPressed: () => Navigator.pop(context),
-                          padding: EdgeInsets.zero,
                         ),
-                        const Spacer(),
-                        // Info button
-                        GestureDetector(
-                          onTap: () => _showInfo(),
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10),
+                        Expanded(
+                          child: Text(
+                            _t(
+                              'Customize Tracking',
+                              'අරවීක්ෂණ සකස් කරන්න',
+                              'கண்காணிப்பை தனிப்பயனாக்கவும்',
                             ),
-                            child: const Icon(
-                              Icons.info_outline_rounded,
-                              color: Colors.white,
-                              size: 20,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0xFF5D4A1F),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Customize Tracking',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Pick what you want to track daily',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                    const SizedBox(height: 16),
-                    // Search bar
                     Container(
+                      height: 40,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: TextField(
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          hintText: 'Search trackers…',
-                          hintStyle: TextStyle(
-                            color: Colors.grey[400],
-                            fontSize: 14,
+                          hintText: _t(
+                            'Search trackers',
+                            'අරවීක්ෂණ සොයන්න',
+                            'கண்காணிப்புகளைத் தேடு',
                           ),
-                          prefixIcon: const Icon(
-                            Icons.search_rounded,
-                            color: _navy,
-                          ),
+                          prefixIcon: Icon(Icons.search_rounded),
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
+                          contentPadding: EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
                     ),
@@ -367,221 +358,123 @@ class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
               ),
             ),
           ),
-
-          // â”€â”€ Scrollable body â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // â”€ Selected / reorderable trackers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-                  if (_selectedTrackers.isNotEmpty) ...[
-                    _sectionHeader(
-                      Icons.check_circle_rounded,
+                  _sectionTitle(
+                    _t(
                       'Active Trackers',
-                      '${_selectedTrackers.length} selected',
-                      _teal,
+                      'සක්‍රිය ට්‍රැකර්',
+                      'செயலில் கண்காணிப்பு',
                     ),
+                    _t(
+                      '${_selectedTrackers.length} selected',
+                      'තේරූ ප්‍රමාණය ${_selectedTrackers.length}',
+                      '${_selectedTrackers.length} தேர்வு',
+                    ),
+                  ),
+                  if (_selectedTrackers.isEmpty)
+                    _emptyHint(
+                      _t(
+                        'Add trackers below to show quick-glance cards on Home.',
+                        'Home පිටුවේ කාඩ් පෙන්වීමට පහතින් ට්‍රැකර් එක් කරන්න.',
+                        'Home-இல் கார்டுகளை காட்ட கீழே கண்காணிப்புகளை சேர்க்கவும்.',
+                      ),
+                    )
+                  else
                     ReorderableListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: _selectedTrackers.length,
-                      onReorder: _reorder,
-                      proxyDecorator: (child, index, animation) => child,
+                      onReorder: _reorderActive,
                       itemBuilder: (context, index) {
-                        final t = _selectedTrackers[index];
+                        final item = _selectedTrackers[index];
                         return _TrackerTile(
-                          key: ValueKey(t.id),
-                          tracker: t,
-                          isSelected: true,
-                          isDraggable: true,
+                          key: ValueKey(item.id),
+                          tracker: item,
+                          selected: true,
+                          showDrag: true,
                           dragIndex: index,
-                          onToggle: () => _toggle(t),
+                          actionLabel: _t('Remove', 'ඉවත් කරන්න', 'அகற்று'),
+                          onAction: () => _setSelected(item.id, false),
                         );
                       },
                     ),
-                    const SizedBox(height: 8),
-                  ],
-
-                  // â”€ Available trackers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-                  if (_filteredTrackers.any((t) => !t.isSelected)) ...[
-                    _sectionHeader(
-                      Icons.add_circle_outline_rounded,
-                      'Available Trackers',
-                      null,
-                      _navy,
-                    ),
-                    ..._filteredTrackers
-                        .where((t) => !t.isSelected)
-                        .map(
-                          (t) => _TrackerTile(
-                            key: ValueKey(t.id),
-                            tracker: t,
-                            isSelected: false,
-                            isDraggable: false,
-                            onToggle: () => _toggle(t),
-                          ),
-                        ),
-                    const SizedBox(height: 8),
-                  ],
-
-                  // â”€ Home Screen Widgets â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-                  _sectionHeader(
-                    Icons.widgets_rounded,
-                    'Home Screen Widgets',
-                    null,
-                    const Color(0xFF5C7CFA),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      'These appear as quick-glance cards on your home screen.',
-                      style: TextStyle(fontSize: 12.5, color: Colors.grey[500]),
-                    ),
-                  ),
                   const SizedBox(height: 12),
-                  ...List.generate(_widgetItems.length, (i) {
-                    final w = _widgetItems[i];
-                    return Container(
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: w.isActive
-                              ? w.iconColor.withValues(alpha: 0.4)
-                              : Colors.grey.withValues(alpha: 0.15),
-                          width: w.isActive ? 1.5 : 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                  _sectionTitle(
+                    _t(
+                      'Available Trackers',
+                      'ලබා ගත හැකි අරවීක්ෂණ',
+                      'கிடைக்கும் கண்காணிப்பு',
+                    ),
+                    null,
+                  ),
+                  if (_availableTrackers.isEmpty)
+                    _emptyHint(
+                      _t(
+                        'No more trackers match your search.',
+                        'ඔබගේ සෙවුමට ගැලපෙන ට්‍රැකර් නැත.',
+                        'உங்கள் தேடலுக்கு பொருந்தும் கண்காணிப்புகள் இல்லை.',
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: w.bgColor,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(w.icon, color: w.iconColor, size: 28),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  w.title,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: _navy,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  w.subtitle,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: w.isActive,
-                            activeThumbColor: w.iconColor,
-                            onChanged: (val) => setState(
-                              () => _widgetItems[i] = w.copyWith(isActive: val),
-                            ),
-                          ),
-                        ],
+                    )
+                  else
+                    ..._availableTrackers.map(
+                      (item) => _TrackerTile(
+                        key: ValueKey('available_${item.id}'),
+                        tracker: item,
+                        selected: false,
+                        showDrag: false,
+                        actionLabel: _t('Add', 'එක් කරන්න', 'சேர்'),
+                        onAction: () => _setSelected(item.id, true),
                       ),
-                    );
-                  }),
-                  const SizedBox(height: 16),
+                    ),
                 ],
               ),
             ),
           ),
-
-          // â”€â”€ Save Preferences button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, -3),
+                  color: Colors.black.withValues(alpha: 0.07),
+                  blurRadius: 10,
+                  offset: const Offset(0, -2),
                 ),
               ],
             ),
-            child: Container(
+            child: SizedBox(
               width: double.infinity,
-              height: 54,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_navy, _teal],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: _teal.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _isSaving ? null : _save,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5D4A1F),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _isSaving ? null : _save,
-                  child: _isSaving
-                      ? const Center(
-                          child: SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          ),
-                        )
-                      : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.save_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Save Preferences',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
                 ),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        _t(
+                          'Save Tracking Setup',
+                          'අරවීක්ෂණ සුරකින්න',
+                          'கண்காணிப்பு அமைப்பைச் சேமிக்கவும்',
+                        ),
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
             ),
           ),
@@ -590,25 +483,21 @@ class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
     );
   }
 
-  Widget _sectionHeader(
-    IconData icon,
-    String title,
-    String? badge,
-    Color color,
-  ) {
+  Widget _sectionTitle(String title, String? badge) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(2, 2, 2, 8),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: _navy,
-              letterSpacing: 0.3,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Color(0xFF5D4A1F),
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (badge != null) ...[
@@ -616,15 +505,15 @@ class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
+                color: const Color(0xFFE7F6F4),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 badge,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 11,
-                  color: color,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF4D7A63),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -634,206 +523,118 @@ class _PersonalizeTrackingScreenState extends State<PersonalizeTrackingScreen> {
     );
   }
 
-  void _showInfo() {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.tips_and_updates_rounded, color: _teal),
-            SizedBox(width: 8),
-            Text('Tracking Tips'),
-          ],
-        ),
-        content: const Text(
-          '• Select 3–5 trackers for the best results\n'
-          '• Drag to reorder by priority\n'
-          '• Enable Home Screen Widgets for quick access\n'
-          '• Consistent tracking leads to better insights',
-          style: TextStyle(fontSize: 14, height: 1.6),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Got it',
-              style: TextStyle(color: _teal, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
+  Widget _emptyHint(String text) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFDDE7F0)),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(color: Color(0xFF607D8B), fontSize: 12.5),
       ),
     );
   }
 }
 
-// â”€â”€â”€ Tracker tile widget â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _TrackerTile extends StatelessWidget {
   final TrackerItem tracker;
-  final bool isSelected;
-  final bool isDraggable;
+  final bool selected;
+  final bool showDrag;
   final int? dragIndex;
-  final VoidCallback onToggle;
+  final String actionLabel;
+  final VoidCallback onAction;
 
   const _TrackerTile({
     required super.key,
     required this.tracker,
-    required this.isSelected,
-    required this.isDraggable,
+    required this.selected,
+    required this.showDrag,
     this.dragIndex,
-    required this.onToggle,
+    required this.actionLabel,
+    required this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
     final tile = Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isSelected
-              ? tracker.iconColor.withValues(alpha: 0.35)
-              : Colors.grey.withValues(alpha: 0.15),
-          width: isSelected ? 1.5 : 1,
+          color: selected
+              ? tracker.iconColor.withValues(alpha: 0.4)
+              : const Color(0xFFDCE6F0),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: tracker.iconBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(tracker.icon, color: tracker.iconColor),
           ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tracker.title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0E365E),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tracker.description,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF607D8B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: selected
+                  ? const Color(0xFFD85A5A)
+                  : const Color(0xFF00BFA5),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+            ),
+          ),
+          if (showDrag && dragIndex != null)
+            ReorderableDragStartListener(
+              index: dragIndex!,
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  color: Color(0xFF9CAABC),
+                ),
+              ),
+            ),
         ],
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: tracker.iconBg,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(tracker.icon, color: tracker.iconColor, size: 22),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                tracker.title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0E365E),
-                ),
-              ),
-            ),
-            if (tracker.isSuggested)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4EC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFFF4A261).withValues(alpha: 0.4),
-                  ),
-                ),
-                child: const Text(
-                  'Suggested',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Color(0xFFF4A261),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Text(
-            tracker.description,
-            style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Checkbox
-            GestureDetector(
-              onTap: onToggle,
-              child: Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  color: isSelected ? tracker.iconColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
-                    color: isSelected
-                        ? tracker.iconColor
-                        : Colors.grey.withValues(alpha: 0.4),
-                    width: 1.5,
-                  ),
-                ),
-                child: isSelected
-                    ? const Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      )
-                    : null,
-              ),
-            ),
-            // Drag handle (selected only)
-            if (isDraggable && dragIndex != null) ...[
-              const SizedBox(width: 8),
-              ReorderableDragStartListener(
-                index: dragIndex!,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.drag_handle_rounded,
-                    color: Color(0xFFBBBBBB),
-                    size: 20,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
+
     return tile;
   }
-}
-
-// â”€â”€â”€ Home screen widget item model â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-class _WidgetItem {
-  final String id;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color iconColor;
-  final Color bgColor;
-  bool isActive;
-
-  _WidgetItem({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.iconColor,
-    required this.bgColor,
-    required this.isActive,
-  });
-
-  _WidgetItem copyWith({bool? isActive}) => _WidgetItem(
-    id: id,
-    title: title,
-    subtitle: subtitle,
-    icon: icon,
-    iconColor: iconColor,
-    bgColor: bgColor,
-    isActive: isActive ?? this.isActive,
-  );
 }

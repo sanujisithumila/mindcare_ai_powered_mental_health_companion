@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/models/mood_model.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/mood_service.dart';
 
@@ -38,7 +39,7 @@ class _WeeklyTrendGraphState extends State<WeeklyTrendGraph> {
         final date = monday.add(Duration(days: i));
         final dateKey = _formatDate(date);
 
-        final dayName = DateFormat('EEE').format(date);
+        final dayName = _localizedShortDayName(date);
         dayLabels.add(dayName);
 
         final mood = moods.firstWhere(
@@ -69,6 +70,19 @@ class _WeeklyTrendGraphState extends State<WeeklyTrendGraph> {
 
   String _formatDate(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  String _localizedShortDayName(DateTime date) {
+    final code = Localizations.localeOf(context).languageCode;
+    if (code == 'si') {
+      const si = ['සඳු', 'අඟ', 'බදා', 'බ්‍රහ', 'සිකු', 'සෙන', 'ඉරි'];
+      return si[date.weekday - 1];
+    }
+    if (code == 'ta') {
+      const ta = ['தி', 'செ', 'பு', 'வி', 'வெ', 'ச', 'ஞா'];
+      return ta[date.weekday - 1];
+    }
+    return DateFormat('EEE').format(date);
   }
 
   @override
@@ -112,8 +126,8 @@ class _WeeklyTrendGraphState extends State<WeeklyTrendGraph> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'THIS WEEK',
+          Text(
+            AppLocalizations.of(context)!.thisWeek.toUpperCase(),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -143,12 +157,12 @@ class _WeeklyTrendGraphState extends State<WeeklyTrendGraph> {
                             ? LinearGradient(
                                 colors: isToday
                                     ? [
-                                        const Color(0xFF4EE2CE),
-                                        const Color(0xFF009688),
+                                        const Color(0xFFF6CF58),
+                                        const Color(0xFF00BFA5),
                                       ]
                                     : [
-                                        const Color(0xFF009688),
-                                        const Color(0xFF0E365E),
+                                        const Color(0xFFF2C94C),
+                                        const Color(0xFF2FAE9C),
                                       ],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,

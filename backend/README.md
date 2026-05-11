@@ -52,6 +52,44 @@ Content-Type: application/json
 }
 ```
 
+### `POST /sendBookingEmails`
+
+Sends booking confirmation emails to both the user and counselor.
+
+**Headers:**
+```
+Authorization: Bearer <Firebase ID Token>
+Content-Type: application/json
+```
+
+**Body:**
+```json
+{
+  "bookingId": "booking_abc123",
+  "userEmail": "user@example.com",
+  "userName": "Alex",
+  "counselorEmail": "counselor@example.com",
+  "counselorName": "Aruni Jayawardana",
+  "sessionDate": "2026-03-27",
+  "sessionTime": "08:00 PM",
+  "feeLkr": 4500
+}
+```
+
+### SMTP Configuration (required for email sending)
+
+Add these to `backend/.env`:
+
+```env
+SMTP_HOST=smtp.yourprovider.com
+SMTP_PORT=587
+SMTP_USER=your_user
+SMTP_PASS=your_password
+MAIL_FROM=MindCare <no-reply@mindcare.app>
+```
+
+If SMTP is not configured, `/sendBookingEmails` returns `202` and skips sending without failing booking flow.
+
 ## Notes
 
 - Only `card` payment method is enabled (Visa/MasterCard).

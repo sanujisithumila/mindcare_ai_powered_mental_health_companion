@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback compatibility layer for ic_mascot references -->
+<!-- Maps to app_logo_notification PNG to maintain backward compatibility -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/app_logo_notification" />
+</layer-list>

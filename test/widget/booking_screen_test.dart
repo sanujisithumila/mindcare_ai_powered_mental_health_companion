@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/screens/booking/booking_screen.dart';
 
 void main() {
@@ -21,7 +22,13 @@ void main() {
   testWidgets(
     'Booking screen renders, counselor list area and search field exist',
     (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: BookingScreen()));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const BookingScreen(),
+        ),
+      );
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

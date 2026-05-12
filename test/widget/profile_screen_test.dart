@@ -8,6 +8,7 @@ import 'package:mockito/mockito.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/models/user_model.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/providers/nav_controller.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/providers/user_provider.dart';
+import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/screens/profile/profile_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -67,11 +68,16 @@ void main() {
             Provider<UserProvider>.value(value: userProvider),
             Provider<NavController>.value(value: navController),
           ],
-          child: const MaterialApp(home: ProfileScreen()),
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const ProfileScreen(),
+          ),
         ),
       );
 
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.text('Test User'), findsWidgets);

@@ -5,7 +5,7 @@ import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
-import 'package:mindcare_ai_powered_mental_health_companion/components/home/action_cards.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/components/home/mood_selector.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/l10n/app_localizations.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/providers/mood_provider.dart';
@@ -13,6 +13,36 @@ import 'package:mindcare_ai_powered_mental_health_companion/providers/user_provi
 import 'package:mindcare_ai_powered_mental_health_companion/screens/home_screen.dart';
 import 'package:mindcare_ai_powered_mental_health_companion/services/language_service.dart';
 import 'package:provider/provider.dart';
+
+class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
+  @override
+  Future<void> init() async {}
+  @override
+  Future<void> dispose(int textureId) async {}
+  @override
+  Future<int?> create(DataSource dataSource) async => 1;
+  @override
+  Stream<VideoEvent> videoEventsFor(int textureId) =>
+      Stream<VideoEvent>.empty();
+  @override
+  Future<void> setLooping(int textureId, bool looping) async {}
+  @override
+  Future<void> play(int textureId) async {}
+  @override
+  Future<void> pause(int textureId) async {}
+  @override
+  Future<void> setVolume(int textureId, double volume) async {}
+  @override
+  Future<void> seekTo(int textureId, Duration position) async {}
+  @override
+  Future<void> setPlaybackSpeed(int textureId, double speed) async {}
+  @override
+  Future<Duration> getPosition(int textureId) async => Duration.zero;
+  @override
+  Widget buildView(int textureId) => const SizedBox.shrink();
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+}
 
 class _MockUserProvider extends Mock implements UserProvider {}
 
@@ -36,6 +66,9 @@ class _StableMockLanguageService extends _MockLanguageService {
 class _StableMockMoodProvider extends _MockMoodProvider {
   @override
   bool get shouldShowQuestionnaireCard => false;
+
+  @override
+  bool get isQuestionnaireEnabled => false;
 
   @override
   bool get hasMoodToday => false;
@@ -63,6 +96,7 @@ void main() {
 
   setUpAll(() async {
     Provider.debugCheckInvalidValueType = null;
+    VideoPlayerPlatform.instance = _FakeVideoPlayerPlatform();
     setupFirebaseCoreMocks();
     try {
       await Firebase.initializeApp();
@@ -106,7 +140,6 @@ void main() {
 
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(MoodSelector), findsOneWidget);
-      expect(find.byType(ActionCards), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));

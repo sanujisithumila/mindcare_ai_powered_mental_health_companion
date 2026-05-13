@@ -158,6 +158,10 @@ class ChatSessionService {
     String? sessionMemory,
   }) async {
     if (messages.isEmpty || _uid == 'anonymous') return;
+    // Don't persist sessions where the user never typed anything (e.g. only
+    // the opening greeting exists).
+    final hasUserMessage = messages.any((m) => m.isUser);
+    if (!hasUserMessage) return;
 
     final preview = title.length > 120 ? title.substring(0, 120) : title;
     final topics = extractTopics(messages);

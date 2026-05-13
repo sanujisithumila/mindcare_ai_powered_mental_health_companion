@@ -178,7 +178,7 @@ class _SplashScreenState extends State<SplashScreen>
                         l.welcomeToMindCare,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: isIndic ? 27 : 32,
+                          fontSize: isIndic ? 22 : 26,
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                         ),

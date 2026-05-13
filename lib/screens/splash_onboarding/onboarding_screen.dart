@@ -34,9 +34,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     {
       "titleKey": "connectWithProfessionals",
       "subtitleKey": "scheduleOnlineMeetings",
-      "title": "Connect with Certified counselor",
-      "subtitle": "Schedule online meetings with our specialists anytime",
-      "image": "assets/lottie/success.json",
+      "title": "Your 24/7 AI Companion",
+      "subtitle":
+          "Talk to MindCare AI anytime – for support, guidance, and daily wellness check-ins",
+      "image": "assets/lottie/chatbot.json",
     },
     {
       "titleKey": "trackYourProgress",
@@ -105,7 +106,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Lottie.asset(slide["image"]!, height: 220, fit: BoxFit.contain),
+          SizedBox(
+            height: 220,
+            child: Center(
+              child: Lottie.asset(slide["image"]!, fit: BoxFit.contain),
+            ),
+          ),
           const SizedBox(height: 30),
           Text(
             titleKey == 'welcomeToMindCare'

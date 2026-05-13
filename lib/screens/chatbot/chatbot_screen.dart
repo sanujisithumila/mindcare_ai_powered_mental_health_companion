@@ -58,6 +58,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   final List<_RecommendationAnchor> _recommendationAnchors = [];
   final Set<String> _crisisAnchorIds = <String>{};
   Map<String, dynamic>? _lastBookedCounsellor;
+  Map<String, dynamic>? _crisisCounsellor;
   final Set<String> _ratedMessageIds = <String>{};
   final Set<String> _typedMessageIds = <String>{};
   ToneMode _selectedTone = ToneMode.friendly;
@@ -388,6 +389,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
           : null;
       _showHistory = false;
     });
+    if (_showHelplines) _ensureCrisisCounsellor();
     _scrollToBottom();
   }
 
@@ -414,6 +416,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
       _recommendationAnchors.clear();
       _crisisAnchorIds.clear();
       _lastBookedCounsellor = null;
+      _crisisCounsellor = null;
       _showHelplines = false;
     });
     _scrollToBottom();
@@ -452,6 +455,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     // Detect crisis keywords early to surface support cards immediately.
     if (_isCrisisMessage(text)) {
       setState(() => _showHelplines = true);
+      _ensureCrisisCounsellor();
     }
 
     setState(() {
@@ -521,8 +525,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         _messages.add(
           ChatMessage(
             role: 'model',
-            text:
-                l10n.chatbotConnectionError,
+            text: l10n.chatbotConnectionError,
             timestamp: DateTime.now(),
           ),
         );
@@ -562,22 +565,22 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         }
       },
       child: Scaffold(
-      backgroundColor: _bg,
-      appBar: _buildAppBar(),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              Expanded(child: _buildMessageList()),
-              if (_showConsentReminder) _buildConsentReminder(),
-              if (_showScopeDisclaimer) _buildScopeDisclaimer(),
-              _buildInputBar(),
-            ],
-          ),
-          if (_showIntro) _buildLogoIntro(),
-          if (_showHistory) _buildHistoryPanel(),
-        ],
-      ),
+        backgroundColor: _bg,
+        appBar: _buildAppBar(),
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                Expanded(child: _buildMessageList()),
+                if (_showConsentReminder) _buildConsentReminder(),
+                if (_showScopeDisclaimer) _buildScopeDisclaimer(),
+                _buildInputBar(),
+              ],
+            ),
+            if (_showIntro) _buildLogoIntro(),
+            if (_showHistory) _buildHistoryPanel(),
+          ],
+        ),
       ),
     );
   }
@@ -684,7 +687,9 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                     ..hideCurrentMaterialBanner()
                     ..showMaterialBanner(
                       MaterialBanner(
-                        content: Text('${l10n.chatbotToneSwitchedPrefix} $toneLabel'),
+                        content: Text(
+                          '${l10n.chatbotToneSwitchedPrefix} $toneLabel',
+                        ),
                         backgroundColor: const Color(0xFFEAF4F7),
                         leading: const Icon(Icons.tune_rounded),
                         actions: [
@@ -888,7 +893,11 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.favorite_rounded, color: Color(0xFFE57373), size: 16),
+              const Icon(
+                Icons.favorite_rounded,
+                color: Color(0xFFE57373),
+                size: 16,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -922,27 +931,29 @@ class _ChatbotScreenState extends State<ChatbotScreen>
               ),
             );
           }),
-          if (_lastBookedCounsellor != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 8),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _openLastBookedCounsellor,
-                  icon: const Icon(Icons.support_agent_rounded, size: 16),
-                  label: Text(l10n.chatbotContactCounsellor),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _navy,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+          Builder(
+            builder: (_) {
+              final counsellor = _crisisCounsellor ?? _lastBookedCounsellor;
+              if (counsellor == null) return const SizedBox(height: 10);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Connect with a counselor',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0E365E),
                     ),
                   ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 10),
+                  const SizedBox(height: 6),
+                  _buildCrisisCounsellorCard(counsellor),
+                  const SizedBox(height: 10),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -955,27 +966,27 @@ class _ChatbotScreenState extends State<ChatbotScreen>
         : item;
 
     final rawUrl =
-      (source['youtubeUrl'] ??
-          source['youtube_url'] ??
-          source['youtubeURL'] ??
-          source['videoUrl'] ??
-          source['video_url'] ??
-          source['videoLink'] ??
-          source['video_link'] ??
-          source['url'] ??
-          source['link'] ??
-          '')
-        .toString()
-        .trim();
+        (source['youtubeUrl'] ??
+                source['youtube_url'] ??
+                source['youtubeURL'] ??
+                source['videoUrl'] ??
+                source['video_url'] ??
+                source['videoLink'] ??
+                source['video_link'] ??
+                source['url'] ??
+                source['link'] ??
+                '')
+            .toString()
+            .trim();
     final rawVideoId =
-      (source['videoId'] ?? source['video_id'] ?? source['youtubeId'] ?? '')
-      .toString()
-      .trim();
+        (source['videoId'] ?? source['video_id'] ?? source['youtubeId'] ?? '')
+            .toString()
+            .trim();
     final resolvedYoutubeUrl = rawUrl.isNotEmpty
-      ? rawUrl
-      : (rawVideoId.isNotEmpty
-          ? 'https://www.youtube.com/watch?v=$rawVideoId'
-          : '');
+        ? rawUrl
+        : (rawVideoId.isNotEmpty
+              ? 'https://www.youtube.com/watch?v=$rawVideoId'
+              : '');
 
     final video = VideoModel(
       id: (source['id'] ?? source['videoId'] ?? '').toString(),
@@ -1024,10 +1035,168 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
-  Future<void> _openLastBookedCounsellor() async {
-    final counsellor = _lastBookedCounsellor;
-    if (counsellor == null) return;
-    await _openRecommendedCounsellor(counsellor);
+  /// Fetches the most-reviewed counselor from Firestore and caches it for the
+  /// crisis card. Silently swallows errors so the crisis UI always appears.
+  Future<void> _ensureCrisisCounsellor() async {
+    if (_crisisCounsellor != null) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('counselors')
+          .orderBy('reviews', descending: true)
+          .limit(1)
+          .get();
+      if (snap.docs.isEmpty) return;
+      final doc = snap.docs.first;
+      if (!mounted) return;
+      setState(() {
+        _crisisCounsellor = {'id': doc.id, ...doc.data()};
+      });
+    } catch (_) {
+      // Fail silently – hotline cards still show.
+    }
+  }
+
+  Widget _buildCrisisCounsellorCard(Map<String, dynamic> counsellor) {
+    final name =
+        ((counsellor['fullName'] as String?)?.trim().isNotEmpty == true
+                ? counsellor['fullName']
+                : counsellor['name'] ?? 'Counselor')
+            .toString();
+    final spec =
+        (counsellor['specialization'] ?? counsellor['specialisation'] ?? '')
+            .toString();
+    final imageUrl = (counsellor['imageUrl'] ?? counsellor['photoUrl'] ?? '')
+        .toString();
+    final phone = (counsellor['phone'] ?? counsellor['phoneNumber'] ?? '')
+        .toString();
+    final reviews = (counsellor['reviews'] as num?)?.toInt() ?? 0;
+    final rating = (counsellor['rating'] as num?)?.toDouble() ?? 0.0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _navy.withValues(alpha: 0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: _teal.withValues(alpha: 0.12),
+                  backgroundImage: imageUrl.isNotEmpty
+                      ? NetworkImage(imageUrl)
+                      : null,
+                  child: imageUrl.isEmpty
+                      ? const Icon(
+                          Icons.person_outline_rounded,
+                          color: _navy,
+                          size: 20,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _navy,
+                        ),
+                      ),
+                      if (spec.isNotEmpty)
+                        Text(
+                          spec,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      if (rating > 0)
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: 12,
+                              color: Colors.amber.shade600,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                            if (reviews > 0)
+                              Text(
+                                '  ($reviews reviews)',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                if (phone.isNotEmpty) ...[
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => _callHelpline('tel:$phone'),
+                      icon: const Icon(Icons.phone_rounded, size: 14),
+                      label: const Text('Call', style: TextStyle(fontSize: 12)),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFEF5350),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1),
+                ],
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () => _openRecommendedCounsellor(counsellor),
+                    icon: const Icon(Icons.calendar_today_rounded, size: 14),
+                    label: const Text(
+                      'Book Session',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: _teal,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildInlineRecommendationCards({
@@ -1066,7 +1235,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
-  Widget _buildThinVideoCard(Map<String, dynamic> video, AppLocalizations l10n) {
+  Widget _buildThinVideoCard(
+    Map<String, dynamic> video,
+    AppLocalizations l10n,
+  ) {
     final thumbnail = (video['thumbnail'] ?? video['thumbnailUrl'] ?? '')
         .toString();
     final title = (video['title'] ?? 'Recommended video').toString();
@@ -1152,7 +1324,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: Text(l10n.chatbotPlay, style: const TextStyle(fontSize: 11)),
+              child: Text(
+                l10n.chatbotPlay,
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
           ],
         ),
@@ -1160,7 +1335,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     );
   }
 
-  Widget _buildThinCounsellorCard(Map<String, dynamic> counsellor, AppLocalizations l10n) {
+  Widget _buildThinCounsellorCard(
+    Map<String, dynamic> counsellor,
+    AppLocalizations l10n,
+  ) {
     final name = (counsellor['name'] ?? 'Counsellor').toString();
     final specialization =
         (counsellor['specialization'] ?? counsellor['specialisation'] ?? '')
@@ -1245,7 +1423,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: Text(l10n.chatbotBookSession, style: const TextStyle(fontSize: 11)),
+              child: Text(
+                l10n.chatbotBookSession,
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
           ],
         ),
@@ -1879,29 +2060,47 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                                       ),
                                       onSelected: (v) async {
                                         if (v == 'delete') {
-                                          final confirmed = await showDialog<bool>(
-                                            context: context,
-                                            builder: (ctx) => AlertDialog(
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(16),
-                                              ),
-                                              title: Text(l10n.chatbotDeleteTitle),
-                                              content: Text(l10n.chatbotDeleteContent),
-                                              actions: [
-                                                TextButton(
-                                                  onPressed: () => Navigator.pop(ctx, false),
-                                                  child: Text(l10n.cancel),
-                                                ),
-                                                TextButton(
-                                                  onPressed: () => Navigator.pop(ctx, true),
-                                                  child: Text(
-                                                    l10n.chatbotDeleteButton,
-                                                    style: const TextStyle(color: Colors.red),
+                                          final confirmed =
+                                              await showDialog<bool>(
+                                                context: context,
+                                                builder: (ctx) => AlertDialog(
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          16,
+                                                        ),
                                                   ),
+                                                  title: Text(
+                                                    l10n.chatbotDeleteTitle,
+                                                  ),
+                                                  content: Text(
+                                                    l10n.chatbotDeleteContent,
+                                                  ),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                            ctx,
+                                                            false,
+                                                          ),
+                                                      child: Text(l10n.cancel),
+                                                    ),
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                            ctx,
+                                                            true,
+                                                          ),
+                                                      child: Text(
+                                                        l10n.chatbotDeleteButton,
+                                                        style: const TextStyle(
+                                                          color: Colors.red,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
-                                            ),
-                                          );
+                                              );
                                           if (confirmed == true) {
                                             await _chatService.deleteSession(
                                               s.sessionId,
@@ -1910,7 +2109,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
                                           }
                                         }
                                       },
-                                        itemBuilder: (_) => [
+                                      itemBuilder: (_) => [
                                         PopupMenuItem(
                                           value: 'delete',
                                           child: Row(
@@ -2042,6 +2241,23 @@ class _TypewriterTextState extends State<_TypewriterText> {
 
   @override
   Widget build(BuildContext context) {
-    return Text(_visible, style: widget.style);
+    return RichText(text: _parseInlineBold(_visible, widget.style));
   }
+}
+
+/// Parses `**bold**` markers into a [TextSpan] tree.
+TextSpan _parseInlineBold(String text, TextStyle base) {
+  final parts = text.split('**');
+  final children = <TextSpan>[];
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i].isEmpty) continue;
+    final isBold = i.isOdd; // odd segments sit between ** pairs
+    children.add(
+      TextSpan(
+        text: parts[i],
+        style: isBold ? base.copyWith(fontWeight: FontWeight.bold) : null,
+      ),
+    );
+  }
+  return TextSpan(children: children, style: base);
 }

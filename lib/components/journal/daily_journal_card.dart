@@ -179,12 +179,12 @@ class _DailyJournalCardState extends State<DailyJournalCard> {
               ),
             ],
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
             // Gradient "Write Entry" button
             Container(
               width: double.infinity,
-              height: 50,
+              height: 40,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFFF2C66F), Color(0xFFAED9C5)],

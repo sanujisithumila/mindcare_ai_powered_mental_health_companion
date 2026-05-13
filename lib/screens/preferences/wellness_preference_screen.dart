@@ -24,9 +24,11 @@ class _WellnessPreferenceScreenState extends State<WellnessPreferenceScreen>
   late Animation<double> _entryFade;
   late Animation<Offset> _entrySlide;
 
-  final String _headerText = 'What helps you feel better';
+  final String _headerText = 'What helps you feel better?';
   int _visibleHeaderChars = 0;
   Timer? _headerTimer;
+
+  static const int _maxSelections = 4;
 
   static const List<_Activity> _activities = [
     _Activity('music', 'Music', '🎵'),
@@ -200,12 +202,40 @@ class _WellnessPreferenceScreenState extends State<WellnessPreferenceScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Select activities that bring you comfort. We will personalize support based on your choices.',
+                        "Select up to 4 activities that bring you comfort. We'll personalize your MindCare experience.",
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.88),
                           fontSize: 13,
                           height: 1.45,
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          ...List.generate(_maxSelections, (i) {
+                            final filled = i < _selected.length;
+                            return Container(
+                              width: 22,
+                              height: 6,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                color: filled
+                                    ? const Color(0xFF00E5CC)
+                                    : Colors.white.withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            );
+                          }),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${_selected.length}/$_maxSelections',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -270,8 +300,8 @@ class _WellnessPreferenceScreenState extends State<WellnessPreferenceScreen>
                                 )
                               : Text(
                                   _selected.isEmpty
-                                      ? 'Select at least one activity'
-                                      : 'Continue (${_selected.length} selected)',
+                                      ? 'Select up to 4 activities'
+                                      : 'Continue (${_selected.length}/$_maxSelections selected)',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -307,88 +337,135 @@ class _WellnessPreferenceScreenState extends State<WellnessPreferenceScreen>
         setState(() {
           if (isSelected) {
             _selected.remove(activity.key);
-          } else {
+          } else if (_selected.length < _maxSelections) {
             _selected.add(activity.key);
+          } else {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'You can select up to 4 activities. Deselect one to choose another.',
+                  ),
+                  backgroundColor: const Color(0xFF0E365E),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              );
           }
         });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.all(11),
+        duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isSelected
-                ? const [Color(0xFFEAF5FF), Color(0xFFE6FAF7)]
-                : const [Colors.white, Color(0xFFF7FBFF)],
+                ? [
+                    _chipColor(activity.key).withValues(alpha: 0.12),
+                    const Color(0xFFE6FAF7),
+                  ]
+                : const [Colors.white, Color(0xFFF8FBFF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF0E365E)
-                : const Color(0xFFD8E5F1),
-            width: isSelected ? 1.5 : 0.9,
+                ? _chipColor(activity.key)
+                : const Color(0xFFDDE8F4),
+            width: isSelected ? 2.0 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(
-                0xFF0E365E,
-              ).withValues(alpha: isSelected ? 0.12 : 0.05),
-              blurRadius: isSelected ? 10 : 6,
-              offset: const Offset(0, 2),
+              color: isSelected
+                  ? _chipColor(activity.key).withValues(alpha: 0.18)
+                  : const Color(0xFF0E365E).withValues(alpha: 0.04),
+              blurRadius: isSelected ? 14 : 6,
+              spreadRadius: isSelected ? 1 : 0,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: _chipColor(activity.key).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    activity.emoji,
-                    style: const TextStyle(fontSize: 18),
-                  ),
-                ),
-                const Spacer(),
-                if (isSelected)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Container(
-                    width: 22,
-                    height: 22,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF0E365E),
-                      shape: BoxShape.circle,
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: _chipColor(
+                        activity.key,
+                      ).withValues(alpha: isSelected ? 0.2 : 0.1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      size: 14,
-                      color: Colors.white,
+                    alignment: Alignment.center,
+                    child: Text(
+                      activity.emoji,
+                      style: const TextStyle(fontSize: 22),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Text(
-                activity.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF123B63),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
-                ),
+                  const Spacer(),
+                  Text(
+                    activity.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSelected
+                          ? _chipColor(activity.key)
+                          : const Color(0xFF1A2E4A),
+                      fontSize: 13,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (isSelected)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: _chipColor(activity.key),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                ),
+              )
+            else if (_selected.length >= _maxSelections)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.block_rounded,
+                    size: 13,
+                    color: Colors.grey.shade500,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

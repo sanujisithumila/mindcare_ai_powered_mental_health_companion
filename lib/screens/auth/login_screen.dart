@@ -144,10 +144,15 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   /// Navigates to wellness preferences on first login, or to main if already set.
-  Future<void> _navigateAfterLogin() async {
+  /// [welcomeText] and [welcomeIcon] are only shown when routing to /main.
+  Future<void> _navigateAfterLogin({
+    String? welcomeText,
+    IconData welcomeIcon = Icons.self_improvement,
+  }) async {
     if (!mounted) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
+      _showWelcomeSnackBar(welcomeText, welcomeIcon);
       Navigator.pushReplacementNamed(context, '/main');
       return;
     }
@@ -158,14 +163,36 @@ class _LoginScreenState extends State<LoginScreen>
           .get();
       if (!mounted) return;
       if (!doc.exists) {
+        // First-time user — go straight to preferences, NO snackbar.
         Navigator.pushReplacementNamed(context, '/wellness_preferences');
       } else {
+        _showWelcomeSnackBar(welcomeText, welcomeIcon);
         Navigator.pushReplacementNamed(context, '/main');
       }
     } catch (_) {
       if (!mounted) return;
+      _showWelcomeSnackBar(welcomeText, welcomeIcon);
       Navigator.pushReplacementNamed(context, '/main');
     }
+  }
+
+  void _showWelcomeSnackBar(String? text, IconData icon) {
+    if (text == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 24),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+          ],
+        ),
+        backgroundColor: const Color(0xFFF4A261),
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   Future<void> _login() async {
@@ -186,33 +213,14 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.self_improvement, color: Colors.white, size: 24),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  _t(
-                    "Welcome back! Take a deep breath... You're doing great.",
-                    'නැවත සාදරයෙන් පිළිගනිමු. ගැඹුරු හුස්මක් ගන්න... ඔබ හොඳින් කරගෙන යනවා.',
-                    'மீண்டும் வரவேற்கிறோம். ஆழமாக மூச்சை இழுக்கவும்... நீங்கள் நன்றாக செய்கிறீர்கள்.',
-                  ),
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFFF4A261),
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+      await _navigateAfterLogin(
+        welcomeText: _t(
+          "Welcome back! Take a deep breath... You're doing great.",
+          'නැවත සාදරයෙන් පිළිගනිමු. ගැඹුරු හුස්මක් ගන්න... ඔබ හොඳින් කරගෙන යනවා.',
+          'மீண்டும் வரவேற்கிறோம். ஆழமாக மூச்சை இழுக்கவும்... நீங்கள் நன்றாக செய்கிறீர்கள்.',
         ),
+        welcomeIcon: Icons.self_improvement,
       );
-      await _navigateAfterLogin();
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -255,33 +263,14 @@ class _LoginScreenState extends State<LoginScreen>
         await _sessionService.initializeSession();
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.spa, color: Colors.white, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _t(
-                      "Welcome! Let's start your wellness journey today.",
-                      'සාදරයෙන් පිළිගනිමු! අදම ඔබේ සුවතා ගමන ආරම්භ කරමු.',
-                      'வரவேற்கிறோம்! இன்று உங்கள் நலன் பயணத்தை தொடங்கலாம்.',
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFFF4A261),
-            duration: const Duration(seconds: 3),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+        await _navigateAfterLogin(
+          welcomeText: _t(
+            "Welcome! Let's start your wellness journey today.",
+            'සාදරයෙන් පිළිගනිමු! අදම ඔබේ සුවතා ගමන ආරම්භ කරමු.',
+            'வரவேற்கிறோம்! இன்று உங்கள் நலன் பயணத்தை தொடங்கலாம்.',
           ),
+          welcomeIcon: Icons.spa,
         );
-        await _navigateAfterLogin();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -352,33 +341,14 @@ class _LoginScreenState extends State<LoginScreen>
         await _sessionService.initializeSession();
         if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.favorite, color: Colors.white, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _t(
-                      "You're here! Remember: your mental health matters.",
-                      'ඔබ මෙහි සිටී! මතක තබා ගන්න: ඔබේ මානසික සෞඛ්‍ය වැදගත්.',
-                      'நீங்கள் இங்கே இருக்கிறீர்கள்! நினைவில் கொள்ளுங்கள்: உங்கள் மனநலம் முக்கியம்.',
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFFF4A261),
-            duration: const Duration(seconds: 3),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+        await _navigateAfterLogin(
+          welcomeText: _t(
+            "You're here! Remember: your mental health matters.",
+            'ඔබ මෙහි සිටී! මතක තබා ගන්න: ඔබේ මානසික සෞඛ්‍ය වැදගත්.',
+            'நீங்கள் இங்கே இருக்கிறீர்கள்! நினைவில் கொள்ளுங்கள்: உங்கள் மனநலம் முக்கியம்.',
           ),
+          welcomeIcon: Icons.favorite,
         );
-        await _navigateAfterLogin();
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
